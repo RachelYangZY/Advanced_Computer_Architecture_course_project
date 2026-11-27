@@ -71,6 +71,19 @@ Reading:
   (backward-taken) predictor, as in CV-Wally's rv32imc.
 - Memory is IROM/DTIM with no caches, so loads and stores have no miss penalty in this baseline.
 
+## Stage 1: decode only (fork branch `stage1-decode`, commit 113c971b1) -- PASS
+`src/rtl_tests/stage1_decode.c`, a = 5, b = 7:
+| Config | Output |
+|---|---|
+| rv64imc (XQMAC8_SUPPORTED = 1, stub: funct3 0 = add, funct3 1 = sll) | `t1=12 t2=640 traps=2 mcause=2 chk=68` |
+| rv64gc (XQMAC8_SUPPORTED = 0) | `t1=-1 t2=-1 traps=4 mcause=2 chk=68` |
+- Both custom instructions decode and write `rd` on rv64imc; funct3 = 2 and funct7 = 0x2a still trap (mcause 2).
+- With the switch off, all four trap, as on Spike without the extension.
+- Regression: hello, count_test and mul_latency give identical numbers on rv64imc and rv64gc to the runs above
+  (for example count_test A 60008 / 40033 cycles, MUL_DEP 401 / 417).
+- Note: the first version of the test file gave 48 as the expected xrequant stub value; that was a mistake
+  (5 << 7 = 640, not 3 << 4). The hardware was right; the expectation is fixed.
+
 ## Simulation speed (rv64gc, VCS)
 - Hello: about 11,600 cycles / 1.79 s CPU = about 6,500 cycles/s.
 - count_test: about 104,600 cycles / 18.38 s CPU = about 5,700 cycles/s.

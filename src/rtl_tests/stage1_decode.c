@@ -8,7 +8,8 @@
 // A trap handler counts traps, records mcause and skips the 4-byte instruction.
 //
 // Expected output
-//   rv64imc with XQMAC8_SUPPORTED = 1 (Stage 1 stub):  t1=12 t2=48 traps=2 mcause=2 chk=68
+//   rv64imc with XQMAC8_SUPPORTED = 1 (Stage 1 stub):  t1=12 t2=640 traps=2 mcause=2 chk=68
+//   (a = 5, b = 7: add gives 12, sll gives 5 << 7 = 640)
 //   any config with XQMAC8_SUPPORTED = 0, and Spike without the extension:
 //                                                      t1=-1 t2=-1 traps=4 mcause=2 chk=68
 // (chk checks that ordinary instructions still work.)
