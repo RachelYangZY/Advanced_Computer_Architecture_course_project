@@ -1,0 +1,48 @@
+# Stage 0: CV-Wally baseline (rv64gc, Synopsys VCS T-2022.06, NTHU ws24)
+
+Programs built in WSL (`scripts/rtl/build_wally_prog.sh`), uploaded to `~/cvw/examples/C/hello/`,
+run with `run_vcs run rv64gc <name>` (compile once: `run_vcs compile rv64gc hello`).
+
+## Hello Wally
+- Output correct, test reported SUCCESS.
+- Simulation time 116070 (clock period 10 time units from `testbench.sv`: `clk=1; #5; clk=0; #5;`) => about 11,600 cycles.
+- Run: 1.79 s simulator CPU, 2.50 s wall.
+
+## count_test (`src/rtl_tests/count_test.c`), mcycle/minstret around two loops
+| Region | cycles (RTL) | instret (RTL) | CPI | Spike instret |
+|---|---|---|---|---|
+| A: add loop, 20000 iterations | 40033 | 40007 | 1.0007 | 40007 |
+| B: loop with `m*3+i`, 5000 iterations | 30044 | 25007 | 1.20 | 25007 |
+
+- Instruction counts match Spike exactly.
+- Region B does NOT exercise the multiplier: the compiler turned `m*3` into `slli` + `add`
+  (see `build/wally_progs/count_test.objdump`). The ~1 extra cycle per iteration (5037 extra cycles / 5000 iterations)
+  is not yet explained.
+- Whole run: simulation time 1,045,690 (about 104,600 cycles, includes UART printing), 18.38 s CPU, 19.0 s wall.
+
+## Instruction timing (`src/rtl_tests/mul_latency.c`, straight-line code, 2nd run reported)
+Counters include 2 extra instructions for the counter reads (instret = pattern instructions + 2).
+
+| Region | Pattern | Cycles | Instret | Cycles per pattern instr |
+|---|---|---|---|---|
+| ADD_DEP | `add x,x,b` (200) | 203 | 202 | about 1.0 |
+| ADD_INDEP | `add t,a,b` (200) | 213 | 202 | about 1.05 |
+| MUL_DEP | `mul x,x,b` (200) | 417 | 202 | about 2.1 |
+| MUL_INDEP | `mul t,a,b` (200) | 222 | 202 | about 1.1 |
+| MUL_ADD | `mul`; `add` using its result (200 pairs) | 623 | 403 | about 3.1 per pair |
+| MUL_NOP_ADD | `mul`; `nop`; `add` using the mul result (200 triples) | 622 | 603 | about 3.1 per triple |
+
+Reading:
+- Dependent adds run at 1 cycle each (forwarding works).
+- `mul` is pipelined: independent muls issue about 1 per cycle.
+- A `mul` result is usable one cycle late: dependent `mul`->`mul` costs about 2 cycles each, and an `add` right after
+  its `mul` loses 1 cycle. One independent instruction in between (the `nop`) hides the stall.
+- This explains the count_test Region B result (4 instructions, 5 cycles per iteration).
+- Differences of about 10 to 20 cycles between regions (for example ADD_INDEP 213 vs ADD_DEP 203) are not explained
+  and are treated as noise at this size.
+- Config measured: rv64gc.
+
+## Simulation speed (rv64gc, VCS)
+- Hello: about 11,600 cycles / 1.79 s CPU = about 6,500 cycles/s.
+- count_test: about 104,600 cycles / 18.38 s CPU = about 5,700 cycles/s.
+- Roughly 6 thousand simulated cycles per second. Startup and UART printing are included in these runs.
