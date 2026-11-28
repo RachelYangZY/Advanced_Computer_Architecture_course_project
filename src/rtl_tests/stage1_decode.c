@@ -1,7 +1,7 @@
 // stage1_decode.c -- Stage 1 test: custom-0 decode only.
 //
 // Four custom-0 instructions are issued, all with .insn:
-//   T1: funct7 0x2b, funct3 0  (xqmac8)    -> must decode (Stage 1 stub: rd = rs1 + rs2)
+//   T1: funct7 0x2b, funct3 0  (xqmac8)    -> must decode (Stage 1 stub: rd = rs1 + rs2; Stage 2: real xqmac8)
 //   T2: funct7 0x2b, funct3 1  (xrequant)  -> must decode (Stage 1 stub: rd = rs1 << rs2[5:0])
 //   T3: funct7 0x2b, funct3 2              -> must trap as an illegal instruction (mcause 2)
 //   T4: funct7 0x2a, funct3 0              -> must trap as an illegal instruction (mcause 2)
@@ -10,6 +10,8 @@
 // Expected output
 //   rv64imc with XQMAC8_SUPPORTED = 1 (Stage 1 stub):  t1=12 t2=640 traps=2 mcause=2 chk=68
 //   (a = 5, b = 7: add gives 12, sll gives 5 << 7 = 640)
+//   rv64imc after Stage 2 (real xqmac8):               t1=35 t2=640 traps=2 mcause=2 chk=68
+//   (xqmac8 of a = 5, b = 7: only lane 0 is nonzero, 5 * 7 = 35)
 //   any config with XQMAC8_SUPPORTED = 0, and Spike without the extension:
 //                                                      t1=-1 t2=-1 traps=4 mcause=2 chk=68
 // (chk checks that ordinary instructions still work.)
