@@ -16,11 +16,11 @@
  *           rs2[31:0]   multiplier (signed Q31)
  *           rs2[39:32]  zero point (signed)
  *           rs2[47:40]  shift field
- *           rs2[49:48]  mode
- *   mode 0: legacy single rounding (acc*mult + 2^(s-1)) >> s, s = unsigned shift field 0..63
- *   mode 1/2: TFLite two-step rounding (high multiply, then half-up / half-away shift); the shift
- *             field is TFLite's signed shift: > 0 shifts the accumulator left first, <= 0 shifts the
- *             high-multiply result right by -shift (both 0..31)
+ *           rs2[49:48]  mode (only bit 49 matters)
+ *   TFLite two-step rounding (high multiply, then half-up / half-away shift): mode 1 = half-up
+ *   (mode 0 behaves the same), mode 2 = half-away (mode 3 behaves the same). The shift field is
+ *   TFLite's signed shift, clamped to -31..31: > 0 shifts the accumulator left first, <= 0 shifts
+ *   the high-multiply result right by -shift. No operand value traps.
  *   rd   = sext8(sat_int8(result + zero_point))
  * Full definition and oracle: xrequant_ref.h.
  */

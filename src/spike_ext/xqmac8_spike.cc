@@ -61,52 +61,40 @@ static reg_t xrequant_execute(processor_t* processor, insn_t insn, reg_t pc)
     int32_t multiplier = static_cast<int32_t>(static_cast<uint32_t>(packed));
     int32_t zero_point = static_cast<int8_t>(packed >> 32);
     int shift_field = static_cast<int8_t>(packed >> 40);
-    int mode = static_cast<int>((packed >> 48) & 0x3);
+    bool half_away = ((packed >> 49) & 1) != 0;
     int32_t accumulator = static_cast<int32_t>(state->XPR[insn.rs1()]);
 
-    // mode 0: legacy single rounding (unsigned shift field); 1: TFLite half-up; 2: TFLite half-away;
-    // 3: reserved. For modes 1/2 the shift field is TFLite's signed shift (> 0 shifts the
-    // accumulator left first). Semantics are defined in src/kernels/xrequant_ref.h.
-    if (mode == 3 || (mode != 0 && (shift_field < -31 || shift_field > 31))) {
-        throw trap_illegal_instruction(insn.bits());
+    // The shift field is TFLite's signed shift, clamped to -31..31 (> 0 shifts the accumulator
+    // left first). Rounding: mode bit 49 = 0 half-up (FC/CONV), 1 half-away (BMM, ADD/MUL).
+    // No operand value traps. Semantics are defined in src/kernels/xrequant_ref.h.
+    if (shift_field > 31) {
+        shift_field = 31;
+    } else if (shift_field < -31) {
+        shift_field = -31;
     }
-    int shift;
-    if (mode == 0) {
-        shift = static_cast<int>((packed >> 40) & 0xff);
-    } else {
-        int left = shift_field > 0 ? shift_field : 0;
-        shift = shift_field > 0 ? 0 : -shift_field;
-        accumulator = static_cast<int32_t>(static_cast<uint32_t>(accumulator) << left);
-    }
+    int left = shift_field > 0 ? shift_field : 0;
+    int shift = shift_field > 0 ? 0 : -shift_field;
+    accumulator = static_cast<int32_t>(static_cast<uint32_t>(accumulator) << left);
     int64_t product;
-    if (mode == 0) {
-        product = static_cast<int64_t>(accumulator) * static_cast<int64_t>(multiplier);
-        if (shift > 0) {
-            const int64_t rounding = static_cast<int64_t>(1) << (shift - 1);
-            product = (product + rounding) >> shift;
-        }
+    int64_t v;
+    if (accumulator == INT32_MIN && multiplier == INT32_MIN) {
+        v = INT32_MAX;
     } else {
-        int64_t v;
-        if (accumulator == INT32_MIN && multiplier == INT32_MIN) {
-            v = INT32_MAX;
-        } else {
-            int64_t ab = static_cast<int64_t>(accumulator) * static_cast<int64_t>(multiplier);
-            int64_t n = ab + (ab >= 0 ? (static_cast<int64_t>(1) << 30)
-                                      : (1 - (static_cast<int64_t>(1) << 30)));
-            v = n >= 0 ? (n >> 31) : -((-n) >> 31);
-        }
-        if (shift == 0) {
-            product = v;
-        } else if (mode == 1) {
-            product = (v + (static_cast<int64_t>(1) << (shift - 1))) >> shift;
-        } else {
-            int64_t mask = (static_cast<int64_t>(1) << shift) - 1;
-            int64_t rem = v & mask;
-            int64_t thr = (mask >> 1) + (v < 0 ? 1 : 0);
-            product = (v >> shift) + (rem > thr ? 1 : 0);
-        }
+        int64_t ab = static_cast<int64_t>(accumulator) * static_cast<int64_t>(multiplier);
+        int64_t n = ab + (ab >= 0 ? (static_cast<int64_t>(1) << 30)
+                                  : (1 - (static_cast<int64_t>(1) << 30)));
+        v = n >= 0 ? (n >> 31) : -((-n) >> 31);
     }
-    product += zero_point;
+    if (shift == 0) {
+        product = v;
+    } else if (!half_away) {
+        product = (v + (static_cast<int64_t>(1) << (shift - 1))) >> shift;
+    } else {
+        int64_t mask = (static_cast<int64_t>(1) << shift) - 1;
+        int64_t rem = v & mask;
+        int64_t thr = (mask >> 1) + (v < 0 ? 1 : 0);
+        product = (v >> shift) + (rem > thr ? 1 : 0);
+    }    product += zero_point;
     if (product > 127) {
         product = 127;
     } else if (product < -128) {

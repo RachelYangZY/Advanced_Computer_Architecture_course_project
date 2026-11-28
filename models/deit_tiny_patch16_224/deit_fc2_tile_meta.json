@@ -1,5 +1,5 @@
 {
-  "input_id": "deit-block0-fc2-tile-v1",
+  "input_id": "deit-block0-fc2-tile-v2",
   "operator": "Block 0 MLP fc2 (768 -> 192), input is GELU output",
   "model": "models/deit_tiny_patch16_224/deit_tiny_w8a8_pilot.tflite",
   "weight_tensor_index": 97,
@@ -25,16 +25,25 @@
   ],
   "out_scale": 0.0329238586127758,
   "out_zero_point": 26,
-  "requant_shift": 31,
+  "requant_shifts": [
+    -9,
+    -9,
+    -9,
+    -9,
+    -9,
+    -8,
+    -9,
+    -9
+  ],
   "requant_multipliers": [
-    2677936,
-    3299565,
-    4116356,
-    2471269,
-    2888017,
-    4620128,
-    2567595,
-    2486412
+    1371103301,
+    1689377185,
+    2107574438,
+    1265289561,
+    1478664677,
+    1182752695,
+    1314608683,
+    1273042777
   ],
   "header": "src/workloads/deit_fc2_data.h",
   "golden_i32_corners": {
@@ -45,5 +54,5 @@
     "first": 25,
     "last": 30
   },
-  "notes": "Raw INT32 GEMM + per-channel requant; no activation zero-point correction or bias."
+  "notes": "Raw INT32 GEMM + per-channel TFLite requant (half-up); no activation zero-point correction or bias."
 }

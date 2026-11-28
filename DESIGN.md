@@ -155,22 +155,30 @@ xrequant rd, rs1, rs2          # rd is write-only
 acc  = signed32(rs1)
 rs2[31:0]  = mult        (signed32)
 rs2[39:32] = zero_point  (signed)
-rs2[47:40] = shift field
-rs2[49:48] = mode
-mode 1/2 (TFLite-exact): the shift field is TFLite's signed shift, -31..31
-  x   = acc << max(shift, 0)                           # 32-bit wrap, as TFLite
-  v   = srdhm(x, mult) = (x*mult + nudge) / 2^31       # truncating; nudge = 2^30 or 1-2^30 by sign
-  r   = max(-shift, 0)
-  tmp = mode 1: (v + (1 << (r-1))) >> r                # round half up   (FULLY_CONNECTED, CONV_2D)
-        mode 2: RoundingDivideByPOT(v, r)              # half away from zero (BATCH_MATMUL, ADD, ...)
-mode 0 (legacy single rounding, shift field unsigned 0..63): tmp = (acc*mult + (1 << (shift-1))) >> shift
-mode 3: reserved, illegal instruction
+rs2[47:40] = shift field (signed int8, clamped to -31..31)
+rs2[49:48] = mode (only bit 49 matters)
+TFLite-exact:
+  sh  = clamp(shift field, -31, 31)                    # TFLite's signed shift
+  x   = acc << max(sh, 0)                              # 32-bit wrap, as TFLite
+  v   = srdhm(x, mult) = (x*mult + nudge) / 2^31      # truncating; nudge = 2^30 or 1-2^30 by sign
+  r   = max(-sh, 0)
+  tmp = bit 49 = 0: (v + (1 << (r-1))) >> r            # round half up   (FULLY_CONNECTED, CONV_2D)
+        bit 49 = 1: RoundingDivideByPOT(v, r)          # half away from zero (BATCH_MATMUL, ADD, ...)
 rd   = sext_int8(sat_int8(tmp + zero_point))
 ```
 
-The first design (mode 0 only) rounded once and was not bit-exact against TFLite, which rounds twice:
-the full-model logits differed (940 of 1000). Modes 1 and 2 reproduce TFLite exactly, including
-TFLite multipliers with a left shift. An earlier revision read `rd` as a control word (a third source
+Software encodes half-up as mode 1 and half-away as mode 2; mode 0 behaves as mode 1 and mode 3
+as mode 2. **No operand value traps**: every `rs2` is defined, so the instruction needs no
+exception path in hardware (an earlier revision raised illegal-instruction for mode 3 and for
+shifts beyond 31; that was removed because neither the B0/B1 baselines nor TFLite check it, and it
+would have added an Execute-stage exception to the core).
+
+The first design (a single-rounding "mode 0", now removed) was not bit-exact against TFLite, which
+rounds twice: the full-model logits differed (940 of 1000). The current definition reproduces
+TFLite exactly, including TFLite multipliers with a left shift. The three pilot tile workloads
+(fc1 requant tile, per-op tiles, MLP chain) use the same per-channel TFLite (multiplier, shift)
+pairs on both sides (scalar `requantize_tfl_i32_to_i8` and `xrequant`), and the MLP chain now
+matches the TFLite interpreter bit for bit. An earlier revision read `rd` as a control word (a third source
 operand); the controls and the multiplier now share `rs2`, so the instruction has two sources and a
 write-only destination. The generated kernels pack `rs2` once per output channel per op call
 (once per op for BATCH_MATMUL), not once per output element. Oracle: `src/kernels/xrequant_ref.h`;

@@ -5,11 +5,15 @@
 #include <stdint.h>
 #include "deit_fc1_tile_data.h"
 
-#define DEIT_FC1_REQUANT_SHIFT 31
 #define DEIT_FC1_REQUANT_ZERO_POINT 7
 
 static const int32_t deit_fc1_requant_multipliers[DEIT_FC1_TILE_COLUMNS] = {
-    6854330, 4565311, 3720376, 7209847, 4785517, 5470301, 7908950, 4816440,
+    1754708521, 1168719559, 1904832648, 1845720854, 1225092425, 1400396988, 2024691178, 1233008569,
+};
+
+/* TFLite signed shift per channel (negative = right shift after the high multiply) */
+static const int8_t deit_fc1_requant_shifts[DEIT_FC1_TILE_COLUMNS] = {
+    -8, -8, -9, -8, -8, -8, -8, -8,
 };
 
 static const int8_t deit_fc1_requant_golden[] = {

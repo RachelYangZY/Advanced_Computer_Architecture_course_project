@@ -22,9 +22,9 @@ int main(void)
     for (int row = 0; row < DEIT_ROWS; ++row) {
         for (int column = 0; column < DEIT_COLUMNS; ++column) {
             int index = row * DEIT_COLUMNS + column;
-            output[index] = requantize_i32_to_i8(
+            output[index] = requantize_tfl_i32_to_i8(
                 accumulators[index], deit_requant_multipliers[column],
-                DEIT_REQUANT_SHIFT, DEIT_REQUANT_ZERO_POINT);
+                deit_requant_shifts[column], DEIT_REQUANT_ZERO_POINT);
         }
     }
 

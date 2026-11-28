@@ -71,22 +71,18 @@ static void check_xqmac(uint64_t a, uint64_t b)
 
 static void check_xrequant(int32_t acc, int32_t mult, int s, int zp, int mode)
 {
-    /* s: TFLite signed shift for modes 1/2 (positive = left shift of the accumulator),
-     * unsigned right shift for legacy mode 0. */
+    /* s: TFLite signed shift field (positive = left shift of the accumulator); the instruction
+     * clamps it to -31..31. Mode 0 behaves as mode 1 (half-up), mode 3 as mode 2 (half-away). */
     uint64_t rs2 = xrequant_pack(mult, s, zp, mode);
     n_tests++;
     int8_t got = hw_xrequant(acc, rs2);
     int8_t want = xrequant_reference(acc, rs2);
-    int8_t tfl = want;
-    int have_tfl = 0;
-    if (mode == 1 || mode == 2) {
-        /* independent TFLite arithmetic (tflite_math.h), including left shifts */
-        int32_t q = mode == 1 ? tfl_mul_qm_up(acc, mult, s) : tfl_mul_qm(acc, mult, s);
-        int64_t t = (int64_t)q + zp;
-        tfl = (int8_t)(t > 127 ? 127 : (t < -128 ? -128 : t));
-        have_tfl = 1;
-    }
-    if (got != want || (have_tfl && tfl != want)) {
+    /* independent TFLite arithmetic (tflite_math.h), including left shifts */
+    int sc = s > 31 ? 31 : (s < -31 ? -31 : s);
+    int32_t q = mode < 2 ? tfl_mul_qm_up(acc, mult, sc) : tfl_mul_qm(acc, mult, sc);
+    int64_t t = (int64_t)q + zp;
+    int8_t tfl = (int8_t)(t > 127 ? 127 : (t < -128 ? -128 : t));
+    if (got != want || tfl != want) {
         n_fail++;
         if (n_fail <= 10) {
             put_s("FAIL xrequant acc="); put_i(acc); put_s(" mult="); put_i(mult);
@@ -142,28 +138,24 @@ int main(void)
     uint64_t random_xq = n_tests - directed_xq;
 
     /* ---- xrequant: directed (edges x edges x shifts x modes); negative = right shift ---- */
-    static const int shifts[] = { 0, -1, -2, -7, -8, -15, -16, -30, -31, 1, 2, 5, 15, 31 };
+    static const int shifts[] = { 0, -1, -2, -7, -8, -15, -16, -30, -31, 1, 2, 5, 15, 31, -32, -100, -128, 32, 100, 127 };
     static const int zps[] = { 0, 1, -1, 127, -128, 55, -73 };
     uint64_t before = n_tests;
-    for (int m = 1; m <= 2; m++)
+    for (int m = 0; m <= 3; m++)
         for (int a = 0; a < N_EDGE; a++)
             for (int b = 0; b < N_EDGE; b++)
                 for (unsigned s = 0; s < sizeof shifts / sizeof shifts[0]; s++)
                     for (unsigned z = 0; z < sizeof zps / sizeof zps[0]; z++)
                         check_xrequant(edge32[a], edge32[b], shifts[s], zps[z], m);
-    /* legacy mode, shift up to 63 */
-    for (int a = 0; a < N_EDGE; a++)
-        for (int b = 0; b < N_EDGE; b++)
-            for (int s = 0; s <= 63; s += 9)
-                check_xrequant(edge32[a], edge32[b], s, -5, 0);
     uint64_t directed_rq = n_tests - before;
 
     /* ---- xrequant: random ---- */
     before = n_tests;
     for (int i = 0; i < ISA_VERIFY_N; i++) {
         uint64_t r = rnd();
-        int mode = (int)(r % 3);
-        int s = mode == 0 ? (int)((r >> 8) % 64) : (int)((r >> 8) % 63) - 31;
+        int mode = (int)(r & 3);
+        /* mostly -31..31, sometimes any int8 (the instruction clamps) */
+        int s = (r >> 60) == 0 ? (int)((r >> 8) % 256) - 128 : (int)((r >> 8) % 63) - 31;
         int zp = (int)(int8_t)(r >> 16);
         int32_t acc = rand32();
         int32_t mult = (r >> 24 & 3) == 0 ? (int32_t)(1u << (30 - (int)((r >> 28) % 8))) : rand32();

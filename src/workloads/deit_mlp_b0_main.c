@@ -20,8 +20,8 @@ volatile uint64_t fromhost __attribute__((section(".tohost"), aligned(64)));
 __attribute__((noinline)) static void stage_requant_fc1(void)
 {
     for (int n = 0; n < DEIT_MLP_HIDDEN; ++n) {
-        hidden[n] = requantize_i32_to_i8(acc1[n] + deit_mlp_bias1[n],
-                                         deit_mlp_mult1[n], DEIT_MLP_SHIFT1,
+        hidden[n] = requantize_tfl_i32_to_i8(acc1[n] + deit_mlp_bias1[n],
+                                         deit_mlp_mult1[n], deit_mlp_shift1[n],
                                          DEIT_MLP_ZP1);
     }
 }
@@ -36,8 +36,8 @@ __attribute__((noinline)) static void stage_gelu(void)
 __attribute__((noinline)) static void stage_requant_fc2(void)
 {
     for (int n = 0; n < DEIT_MLP_OUT; ++n) {
-        result[n] = requantize_i32_to_i8(acc2[n] + deit_mlp_bias2[n],
-                                         deit_mlp_mult2[n], DEIT_MLP_SHIFT2,
+        result[n] = requantize_tfl_i32_to_i8(acc2[n] + deit_mlp_bias2[n],
+                                         deit_mlp_mult2[n], deit_mlp_shift2[n],
                                          DEIT_MLP_ZP2);
     }
 }

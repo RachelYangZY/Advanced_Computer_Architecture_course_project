@@ -589,8 +589,9 @@ Findings:
   `(acc*mult + 2^(s-1)) >> s`; TFLite rounds twice (rounding doubling high multiply, then a rounding
   right shift). That changed 367 of 37,824 outputs of the Block 0 MLP, and over 12 blocks 940 of 1000
   logits differed (max 34; top-1 unchanged). `xrequant` now has a mode field (ctrl[17:16]):
-  1 = TFLite half-up shift (FC, CONV), 2 = half-away shift (BMM); mode 0 is the old single rounding,
-  kept so the earlier tile experiments reproduce. With modes 1/2 the X1 logits are bit-exact. The cost
+  1 = TFLite half-up shift (FC, CONV), 2 = half-away shift (BMM). The old single-rounding mode 0 was
+  removed later (RTL stage 3 prep) and the pilot tile workloads moved to mode 1, so their goldens changed.
+  With modes 1/2 the X1 logits are bit-exact. The cost
   is a few extra instructions per output (the left-shift and control-word setup): X1 went from
   1.480 G to 1.522 G. `xrequant` saves 3.7% of X1MAC's instructions (58 M), so on this model almost all
   of X1's speedup comes from `xqmac8`; the instruction matters more per output element than end to end.

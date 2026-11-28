@@ -1,6 +1,5 @@
 // Unit testbench for src/ieu/xqmac8.sv. Vectors come from the C oracle (tests/gen_xqmac8_vectors.c).
 // Run: vcs -sverilog -full64 xqmac8.sv xqmac8_tb.sv -o simv && ./simv +VEC=xqmac8_vectors.hex
-`timescale 1ns/1ps
 module xqmac8_tb;
   localparam MAXV = 120000;
   logic [63:0] mem [0:3*MAXV-1];

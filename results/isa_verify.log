@@ -1,12 +1,12 @@
 xqmac8:   directed=352 random=200000
-xrequant: directed=89964 random=200000
-seed=1 tests=490316 failures=0
+xrequant: directed=246960 random=200000
+seed=1 tests=647312 failures=0
 RESULT PASS
 xqmac8:   directed=352 random=200000
-xrequant: directed=89964 random=200000
-seed=2 tests=490316 failures=0
+xrequant: directed=246960 random=200000
+seed=2 tests=647312 failures=0
 RESULT PASS
 xqmac8:   directed=352 random=200000
-xrequant: directed=89964 random=200000
-seed=3 tests=490316 failures=0
+xrequant: directed=246960 random=200000
+seed=3 tests=647312 failures=0
 RESULT PASS

@@ -1,5 +1,5 @@
 {
-  "input_id": "deit-block0-mlp-fc1-tile-requant-v1",
+  "input_id": "deit-block0-mlp-fc1-tile-requant-v2",
   "act_tensor_index": 184,
   "act_scale": 0.07223092019557953,
   "weight_tensor_index": 69,
@@ -27,17 +27,26 @@
     0.002242829521573674
   ],
   "multipliers": [
-    6854330,
-    4565311,
-    3720376,
-    7209847,
-    4785517,
-    5470301,
-    7908950,
-    4816440
+    1754708521,
+    1168719559,
+    1904832648,
+    1845720854,
+    1225092425,
+    1400396988,
+    2024691178,
+    1233008569
   ],
-  "shift": 31,
-  "notes": "Applies model-derived per-channel effective scales to the existing raw INT32 GEMM tile. Does not subtract activation zero-points or add bias; intended for scalar requant ISA comparison on this tile.",
+  "shifts": [
+    -8,
+    -8,
+    -9,
+    -8,
+    -8,
+    -8,
+    -8,
+    -8
+  ],
+  "notes": "Applies model-derived per-channel effective scales to the existing raw INT32 GEMM tile. Does not subtract activation zero-points or add bias; intended for scalar requant ISA comparison on this tile. TFLite per-channel (multiplier, shift), half-up rounding.",
   "golden_i8_corners": {
     "output[0]": 20,
     "output[1]": 13,

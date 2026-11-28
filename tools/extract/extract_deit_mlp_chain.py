@@ -10,7 +10,7 @@ check that the integer chain reproduces the model, stage by stage.
 
 Offline folding (so the target does no float and no zero-point math):
   acc = sum_k x[k]*w[n,k] + bias_eff[n],  bias_eff[n] = bias[n] - zp_in * sum_k w[n,k]
-  out = sat_int8(((acc * mult[n] + (1 << (shift-1))) >> shift) + zp_out)
+  out = sat_int8(TFLite_requant(acc, mult[n], shift[n]) + zp_out)   # srdhm, then half-up shift (see tflite_requant.py)
 GELU is a 256-entry INT8->INT8 lookup table (the same approach TFLite uses).
 """
 
@@ -23,6 +23,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from ai_edge_litert import interpreter as tfl
+
+from tflite_requant import multiplier_shift, requant
 
 MODEL = Path("models/deit_tiny_patch16_224/deit_tiny_w8a8_pilot.tflite")
 SAMPLE = Path("models/deit_tiny_patch16_224/sample.png")
@@ -45,34 +47,25 @@ def preprocess(input_detail: dict) -> np.ndarray:
     return np.clip(np.round(arr / scale) + zp, -128, 127).astype(np.int8)
 
 
-def float_to_multiplier_shift(scale: float) -> tuple[int, int]:
-    shift = 0
-    scaled = float(scale)
-    while scaled < (1 << 30) and shift < 31:
-        scaled *= 2.0
-        shift += 1
-    return int(round(scaled)), shift
-
-
 def quant_params(detail: dict) -> tuple[float, int]:
     q = detail["quantization_parameters"]
     return float(q["scales"][0]), int(q["zero_points"][0])
 
 
-def requant_matrix(acc: np.ndarray, mult: np.ndarray, shift: int, zp: int) -> np.ndarray:
-    prod = acc.astype(np.int64) * mult.astype(np.int64)
-    prod = (prod + (1 << (shift - 1))) >> shift
-    return np.clip(prod + zp, -128, 127).astype(np.int8)
+def requant_matrix(acc: np.ndarray, mult: np.ndarray, shift: np.ndarray, zp: int) -> np.ndarray:
+    """TFLite FULLY_CONNECTED per-channel requantization (mode 1, half-up)."""
+    return requant(acc, mult, shift, zp)
 
 
 def build_layer(w_nk, bias, s_in, zp_in, s_out, w_scales):
-    """Return (bias_eff int32, multipliers int32, shift) for one FC layer."""
+    """Return (bias_eff int32, Q31 multipliers int32, per-channel TFLite shifts int8) for one FC layer."""
     bias_eff = bias.astype(np.int64) - zp_in * w_nk.astype(np.int64).sum(axis=1)
-    pairs = [float_to_multiplier_shift(s_in * ws / s_out) for ws in w_scales]
-    shift = max(s for _, s in pairs)
-    mult = np.array([m << (shift - s) for m, s in pairs], dtype=np.int64)
+    pairs = [multiplier_shift(s_in * ws / s_out) for ws in w_scales]
+    mult = np.array([m for m, _ in pairs], dtype=np.int64)
+    shift = np.array([s for _, s in pairs], dtype=np.int64)
     assert mult.max() < (1 << 31) and np.abs(bias_eff).max() < (1 << 31)
-    return bias_eff.astype(np.int32), mult.astype(np.int32), shift
+    assert shift.min() >= -31 and shift.max() <= 31
+    return bias_eff.astype(np.int32), mult.astype(np.int32), shift.astype(np.int8)
 
 
 def pack_u64(matrix_rows: np.ndarray) -> np.ndarray:
@@ -198,8 +191,6 @@ def main() -> None:
             "#define DEIT_MLP_HIDDEN 768",
             "#define DEIT_MLP_OUT 192",
             f"#define DEIT_MLP_MACS {macs}",
-            f"#define DEIT_MLP_SHIFT1 {shift1}",
-            f"#define DEIT_MLP_SHIFT2 {shift2}",
             f"#define DEIT_MLP_ZP1 {zp_h1}",
             f"#define DEIT_MLP_ZP2 {zp_y}",
             "",
@@ -213,6 +204,8 @@ def main() -> None:
             c_array("deit_mlp_bias2", "int32_t", bias2),
             c_array("deit_mlp_mult1", "int32_t", mult1),
             c_array("deit_mlp_mult2", "int32_t", mult2),
+            c_array("deit_mlp_shift1", "int8_t", shift1),
+            c_array("deit_mlp_shift2", "int8_t", shift2),
             c_array("deit_mlp_gelu_lut", "int8_t", lut),
             c_array("deit_mlp_golden_g", "int8_t", g_0),
             c_array("deit_mlp_golden_y", "int8_t", y_0),
@@ -224,7 +217,7 @@ def main() -> None:
     Path("src/workloads/deit_mlp_data.h").write_text(header, encoding="utf-8")
 
     meta = {
-        "input_id": "deit-block0-mlp-chain-token0-v1",
+        "input_id": "deit-block0-mlp-chain-token0-v2",
         "description": "Block 0 MLP, full width (192->768->192), one token (CLS) of sample.png",
         "model": str(MODEL).replace("\\", "/"),
         "input_image": str(SAMPLE).replace("\\", "/"),
@@ -233,7 +226,7 @@ def main() -> None:
         "quant": {
             "fc1_in": {"scale": s_in1, "zp": zp_in1}, "fc1_out": {"scale": s_h1, "zp": zp_h1},
             "gelu_out": {"scale": s_g, "zp": zp_g}, "fc2_out": {"scale": s_y, "zp": zp_y},
-            "shift1": shift1, "shift2": shift2,
+            "shift1_range": [int(shift1.min()), int(shift1.max())], "shift2_range": [int(shift2.min()), int(shift2.max())],
         },
         "macs_per_token": macs,
         "gelu_lut_overrides_from_tflite": overrides,

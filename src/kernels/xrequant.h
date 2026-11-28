@@ -19,16 +19,6 @@ static inline int8_t xrequant_hw(int32_t accumulator, uint64_t packed_rs2)
     return (int8_t)result;
 }
 
-/* Legacy single-rounding requantization (mode 0, right shift 0..63). */
-static inline int8_t xrequant_i32(
-    int32_t accumulator,
-    int32_t multiplier,
-    int shift,
-    int32_t zero_point)
-{
-    return xrequant_hw(accumulator, xrequant_pack_rs2(multiplier, xrequant_pack_ctrl(shift, zero_point)));
-}
-
 /* TFLite-exact requantization. mode 1: half-up right shift (FC/CONV), mode 2: half-away (BMM, ...).
  * shift is TFLite's signed shift (positive = left shift of the accumulator, handled in the instruction). */
 static inline int8_t xrequant_tfl(

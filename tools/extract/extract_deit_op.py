@@ -17,6 +17,8 @@ from pathlib import Path
 import numpy as np
 from ai_edge_litert import interpreter as tfl
 
+from tflite_requant import multiplier_shift, requant
+
 # Tensor indices come from the W8A8 pilot model (see probe_block0_tensors.py).
 OPS = {
     "fc1": dict(
@@ -49,26 +51,6 @@ def pack_rows_u64(matrix: np.ndarray) -> np.ndarray:
 
 def pack_columns_u64(matrix_kn: np.ndarray) -> np.ndarray:
     return pack_rows_u64(matrix_kn.T.copy())
-
-
-def float_to_multiplier_shift(scale: float) -> tuple[int, int]:
-    shift = 0
-    scaled = float(scale)
-    while scaled < (1 << 30) and shift < 31:
-        scaled *= 2.0
-        shift += 1
-    return int(round(scaled)), shift
-
-
-def requant_ref(acc: np.ndarray, multipliers: list[int], shift: int, zp: int) -> np.ndarray:
-    out = np.empty(acc.shape, dtype=np.int8)
-    for r in range(acc.shape[0]):
-        for c in range(acc.shape[1]):
-            product = int(acc[r, c]) * int(multipliers[c])
-            if shift > 0:
-                product = (product + (1 << (shift - 1))) >> shift
-            out[r, c] = np.int8(max(-128, min(127, product + zp)))
-    return out
 
 
 def c_array(name: str, ctype: str, values: np.ndarray, guard: str | None = None) -> str:
@@ -128,15 +110,15 @@ def main() -> None:
     out_scale = float(out_q["scales"][0])
     out_zp = int(out_q["zero_points"][0])
 
-    pairs = [float_to_multiplier_shift(act_scale * ws / out_scale) for ws in w_scales]
-    shift = max(s for _, s in pairs)
-    multipliers = [m << (shift - s) for m, s in pairs]
-    golden_i8 = requant_ref(golden_i32, multipliers, shift, out_zp)
+    pairs = [multiplier_shift(act_scale * ws / out_scale) for ws in w_scales]
+    multipliers = [m for m, _ in pairs]
+    shifts = [s for _, s in pairs]
+    golden_i8 = requant(golden_i32, multipliers, shifts, out_zp)   # TFLite mode 1 (half-up)
 
     packed_a = pack_rows_u64(activations)
     packed_b = pack_columns_u64(weights_kn)
     macs = args.rows * inner * args.columns
-    input_id = f"deit-block0-{args.op}-tile-v1"
+    input_id = f"deit-block0-{args.op}-tile-v2"
 
     header = "\n".join(
         [
@@ -151,7 +133,6 @@ def main() -> None:
             f"#define DEIT_INNER {inner}",
             f"#define DEIT_COLUMNS {args.columns}",
             f"#define DEIT_MACS {macs}",
-            f"#define DEIT_REQUANT_SHIFT {shift}",
             f"#define DEIT_REQUANT_ZERO_POINT {out_zp}",
             "",
             c_array("deit_activations", "int8_t", activations, "DEIT_SCALAR_DATA"),
@@ -160,6 +141,7 @@ def main() -> None:
             c_array("deit_packed_weights", "uint64_t", packed_b, "DEIT_PACKED_DATA"),
             c_array("deit_golden_i32", "int32_t", golden_i32),
             c_array("deit_requant_multipliers", "int32_t", np.array(multipliers, dtype=np.int64).astype(np.int32)),
+            c_array("deit_requant_shifts", "int8_t", np.array(shifts, dtype=np.int8)),
             c_array("deit_golden_i8", "int8_t", golden_i8),
             "",
             "#endif",
@@ -182,7 +164,7 @@ def main() -> None:
         "weight_scales_tile": w_scales,
         "out_scale": out_scale,
         "out_zero_point": out_zp,
-        "requant_shift": shift,
+        "requant_shifts": shifts,
         "requant_multipliers": multipliers,
         "header": str(header_path).replace("\\", "/"),
         "golden_i32_corners": {
@@ -193,7 +175,7 @@ def main() -> None:
             "first": int(golden_i8[0, 0]),
             "last": int(golden_i8[-1, -1]),
         },
-        "notes": "Raw INT32 GEMM + per-channel requant; no activation zero-point correction or bias.",
+        "notes": "Raw INT32 GEMM + per-channel TFLite requant (half-up); no activation zero-point correction or bias.",
     }
     meta_path = Path(f"models/deit_tiny_patch16_224/deit_{args.op}_tile_meta.json")
     meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")

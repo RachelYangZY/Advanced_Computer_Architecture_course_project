@@ -1,5 +1,5 @@
 {
-  "input_id": "deit-block0-qkv-tile-v1",
+  "input_id": "deit-block0-qkv-tile-v2",
   "operator": "Block 0 attention QKV projection (192 -> 576)",
   "model": "models/deit_tiny_patch16_224/deit_tiny_w8a8_pilot.tflite",
   "weight_tensor_index": 72,
@@ -25,16 +25,25 @@
   ],
   "out_scale": 0.05762322247028351,
   "out_zero_point": -9,
-  "requant_shift": 31,
+  "requant_shifts": [
+    -10,
+    -10,
+    -9,
+    -11,
+    -9,
+    -10,
+    -9,
+    -10
+  ],
   "requant_multipliers": [
-    1512240,
-    1717705,
-    2276443,
-    862200,
-    2187670,
-    1242187,
-    3451123,
-    1085477
+    1548533507,
+    1758930430,
+    1165538807,
+    1765786372,
+    1120087198,
+    1271999306,
+    1766974853,
+    1111528221
   ],
   "header": "src/workloads/deit_qkv_data.h",
   "golden_i32_corners": {
@@ -45,5 +54,5 @@
     "first": -8,
     "last": -11
   },
-  "notes": "Raw INT32 GEMM + per-channel requant; no activation zero-point correction or bias."
+  "notes": "Raw INT32 GEMM + per-channel TFLite requant (half-up); no activation zero-point correction or bias."
 }

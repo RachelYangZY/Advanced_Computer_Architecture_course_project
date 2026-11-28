@@ -25,18 +25,15 @@ int main(void)
         int32_t acc = (int32_t)(r >> 8) >> (r >> 40 & 31);
         int32_t mult = (r & 1) ? (int32_t)(0x40000000u | ((uint32_t)rnd() & 0x3fffffffu)) : (int32_t)rnd();
         if (r >> 41 & 1) acc = (int32_t)(1u << (r >> 42 & 31));
-        int shift = (int)((r >> 48) % 63) - 31;   /* TFLite signed shift: -31..31 */
-        int zp = (int)(int8_t)(r >> 56), mode = 1 + (int)((r >> 47) & 1);
+        int shift = (int)((r >> 48) % 256) - 128;  /* any int8 shift field; values beyond 31 are clamped */
+        int zp = (int)(int8_t)(r >> 56), mode = (int)((r >> 46) & 3);   /* all four mode values are defined */
         uint64_t rs2 = xrequant_pack(mult, shift, zp, mode);
-        int32_t q = mode == 1 ? tfl_mul_qm_up(acc, mult, shift) : tfl_mul_qm(acc, mult, shift);
+        int sc = shift > 31 ? 31 : (shift < -31 ? -31 : shift);
+        int half_away = mode >= 2;   /* mode 0 = mode 1, mode 3 = mode 2 */
+        int32_t q = !half_away ? tfl_mul_qm_up(acc, mult, sc) : tfl_mul_qm(acc, mult, sc);
         int64_t t = (int64_t)q + zp;
         int8_t want = (int8_t)(t > 127 ? 127 : (t < -128 ? -128 : t));
         n++;
-        if (!xrequant_legal(rs2)) {
-            fprintf(stderr, "legal() rejected shift=%d mode=%d\n", shift, mode);
-            bad++;
-            continue;
-        }
         if (xrequant_reference(acc, rs2) != want && bad++ < 5)
             fprintf(stderr, "mismatch acc=%d mult=%d s=%d zp=%d mode=%d\n", acc, mult, shift, zp, mode);
     }
