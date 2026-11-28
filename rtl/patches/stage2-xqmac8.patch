@@ -1,0 +1,137 @@
+diff --git a/src/ieu/controller.sv b/src/ieu/controller.sv
+index 1dd29bef3..2b2796368 100644
+--- a/src/ieu/controller.sv
++++ b/src/ieu/controller.sv
+@@ -40,6 +40,7 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   output logic        PCSrcE,                  // Select signal to choose next PC (for datapath and Hazard unit)
+   output logic        ALUSrcAE, ALUSrcBE,      // ALU operands
+   output logic        ALUResultSrcE,           // Selects result to pass on to Memory stage
++  output logic        XQMac8E,                 // xqmac8 instruction in Execute (selects xqmac8 unit result)
+   output logic [2:0]  ALUSelectE,              // ALU mux select signal
+   output logic [2:0]  Funct3E,                 // Instruction's funct3 field
+   output logic [6:0]  Funct7E,                 // Instruction's funct7 field
+@@ -238,6 +239,9 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   // The real datapaths replace this in later stages. Any other funct3 or funct7 stays an illegal instruction.
+   logic XCustomFunctD;
+   assign XCustomFunctD = P.XQMAC8_SUPPORTED & (Funct7D == 7'b0101011) & (Funct3D[2:1] == 2'b00);
++  // Stage 2: xqmac8 (funct3 = 0) is an ALU-class operation whose result comes from the xqmac8 unit in Execute.
++  logic XQMac8D;
++  assign XQMac8D = XCustomFunctD & (InstrD[6:0] == 7'b0001011) & (Funct3D == 3'b000);
+ 
+   // Main Instruction Decoder
+   /* verilator lint_off CASEINCOMPLETE */
+@@ -425,9 +429,9 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   flopenrc #(1)  controlregD(clk, reset, FlushD, ~StallD, 1'b1, InstrValidD);
+ 
+   // Execute stage pipeline control register and logic
+-  flopenrc #(45) controlregE(clk, reset, FlushE, ~StallE,
+-                             {ALUSelectD, RegWriteD, ResultSrcD, MemRWD, JumpD, BranchD, ALUSrcAD, ALUSrcBD, ALUResultSrcD, CSRReadD, CSRWriteD, PrivilegedD, Funct3D, Funct7D, W64D, BUW64D, SubArithD, MDUD, AtomicD, InvalidateICacheD, FlushDCacheD, FenceD, CMOpD, IFUPrefetchD, LSUPrefetchD, CZeroD, InstrValidD},
+-                             {ALUSelectE, IEURegWriteE, ResultSrcE, MemRWE, JumpE, BranchE, ALUSrcAE, ALUSrcBE, ALUResultSrcE, CSRReadE, CSRWriteE, PrivilegedE, Funct3E, Funct7E, W64E, UW64E, SubArithE, MDUE, AtomicE, InvalidateICacheE, FlushDCacheE, FenceE, CMOpE, IFUPrefetchE, LSUPrefetchE, CZeroE, InstrValidE});
++  flopenrc #(46) controlregE(clk, reset, FlushE, ~StallE,
++                             {XQMac8D, ALUSelectD, RegWriteD, ResultSrcD, MemRWD, JumpD, BranchD, ALUSrcAD, ALUSrcBD, ALUResultSrcD, CSRReadD, CSRWriteD, PrivilegedD, Funct3D, Funct7D, W64D, BUW64D, SubArithD, MDUD, AtomicD, InvalidateICacheD, FlushDCacheD, FenceD, CMOpD, IFUPrefetchD, LSUPrefetchD, CZeroD, InstrValidD},
++                             {XQMac8E, ALUSelectE, IEURegWriteE, ResultSrcE, MemRWE, JumpE, BranchE, ALUSrcAE, ALUSrcBE, ALUResultSrcE, CSRReadE, CSRWriteE, PrivilegedE, Funct3E, Funct7E, W64E, UW64E, SubArithE, MDUE, AtomicE, InvalidateICacheE, FlushDCacheE, FenceE, CMOpE, IFUPrefetchE, LSUPrefetchE, CZeroE, InstrValidE});
+   flopenrc #(5)  Rs1EReg(clk, reset, FlushE, ~StallE, Rs1D, Rs1E);
+   flopenrc #(5)  Rs2EReg(clk, reset, FlushE, ~StallE, Rs2D, Rs2E);
+   flopenrc #(5)  RdEReg(clk, reset, FlushE, ~StallE, RdD, RdE);
+diff --git a/src/ieu/datapath.sv b/src/ieu/datapath.sv
+index 35ffc14d5..ba5b3685b 100644
+--- a/src/ieu/datapath.sv
++++ b/src/ieu/datapath.sv
+@@ -33,6 +33,7 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+   input  logic              SubArithE,               // Subtraction or arithmetic shift
+   input  logic              ALUSrcAE, ALUSrcBE,      // ALU operands
+   input  logic              ALUResultSrcE,           // Selects result to pass on to Memory stage
++  input  logic              XQMac8E,                 // xqmac8 instruction in Execute (selects xqmac8 unit result)
+   input  logic [2:0]        ALUSelectE,              // ALU mux select signal
+   input  logic              JumpE,                   // Jump (jal or jalr) instruction
+   input  logic              BranchSignedE,           // Branch comparison operands are signed (if it's a branch)
+@@ -71,6 +72,7 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+   logic [P.XLEN-1:0] ImmExtE;                        // Extended immediate in Execute stage
+   logic [P.XLEN-1:0] SrcAE, SrcBE;                   // ALU operands
+   logic [P.XLEN-1:0] ALUResultE, AltResultE, IEUResultE; // ALU result, Alternative result (ImmExtE or PC+4), result of execution stage
++  logic [P.XLEN-1:0] IEUBaseResultE;                 // Execute result before the xqmac8 unit is considered
+   logic [P.XLEN-1:0] IEUAdrRawE;                     // ALU sum before clearing bit 0 of a jump target
+   // Memory stage signals
+   logic [P.XLEN-1:0] IEUResultM;                     // Result from execution stage
+@@ -101,7 +103,17 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+   // always even, so masking on JumpE alone is sufficient and leaves load/store addresses untouched.
+   assign IEUAdrE = {IEUAdrRawE[P.XLEN-1:1], IEUAdrRawE[0] & ~JumpE};
+   mux2  #(P.XLEN)  altresultmux(ImmExtE, PCLinkE, JumpE, AltResultE);
+-  mux2  #(P.XLEN)  ieuresultmux(ALUResultE, AltResultE, ALUResultSrcE, IEUResultE);
++  mux2  #(P.XLEN)  ieuresultmux(ALUResultE, AltResultE, ALUResultSrcE, IEUBaseResultE);
++
++  // Course project extension: xqmac8 is an ALU-class operation. It reads the forwarded operands and
++  // its result joins the Execute-stage result, so it forwards from M and W like any ALU result.
++  if (P.XQMAC8_SUPPORTED) begin : xqmac8gen
++    logic [P.XLEN-1:0] XQMac8ResultE;
++    xqmac8 #(P.XLEN) xqmac8unit(ForwardedSrcAE, ForwardedSrcBE, XQMac8ResultE);
++    mux2  #(P.XLEN)  xqmac8mux(IEUBaseResultE, XQMac8ResultE, XQMac8E, IEUResultE);
++  end else begin : noxqmac8
++    assign IEUResultE = IEUBaseResultE;
++  end
+ 
+   // Memory stage pipeline register
+   flopenrc #(P.XLEN) SrcAMReg(clk, reset, FlushM, ~StallM, SrcAE, SrcAM);
+diff --git a/src/ieu/ieu.sv b/src/ieu/ieu.sv
+index 5da83061a..902a2d376 100644
+--- a/src/ieu/ieu.sv
++++ b/src/ieu/ieu.sv
+@@ -75,6 +75,7 @@ module ieu import cvw::*; #(parameter cvw_t P) (
+   logic       ALUSrcAE, ALUSrcBE;                             // ALU source operands
+   logic [2:0] ResultSrcW;                                     // Selects result in Writeback stage
+   logic       ALUResultSrcE;                                  // Selects ALU result to pass on to Memory stage
++  logic       XQMac8E;                                        // xqmac8 instruction in Execute
+   logic [2:0] ALUSelectE;                                     // ALU select mux signal
+   logic       FWriteIntM;                                     // FPU writing to integer register file
+   logic       IntDivW;                                        // Integer divide instruction
+@@ -100,7 +101,7 @@ module ieu import cvw::*; #(parameter cvw_t P) (
+     .IllegalIEUFPUInstrD, .IllegalBaseInstrD,
+     .StructuralStallD, .LoadStallD, .StoreStallD, .Rs1D, .Rs2D, .Rs2E,
+     .StallE, .FlushE, .FlagsE, .FWriteIntE,
+-    .PCSrcE, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .ALUSelectE,
++    .PCSrcE, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .XQMac8E, .ALUSelectE,
+     .Funct3E, .Funct7E, .IntDivE, .W64E, .UW64E, .SubArithE, .BranchD, .BranchE, .JumpD, .JumpE,
+     .BranchSignedE, .BSelectE, .ZBBSelectE, .BALUControlE, .BMUActiveE, .CZeroE, .MDUActiveE,
+     .FCvtIntE, .ForwardAE, .ForwardBE, .CMOpM, .IFUPrefetchE, .LSUPrefetchM,
+@@ -111,7 +112,7 @@ module ieu import cvw::*; #(parameter cvw_t P) (
+ 
+   datapath #(P) dp(
+     .clk, .reset, .ImmSrcD, .InstrD, .Rs1D, .Rs2D, .Rs2E, .StallE, .FlushE, .ForwardAE, .ForwardBE, .W64E, .UW64E, .SubArithE,
+-    .Funct3E, .Funct7E, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .ALUSelectE, .JumpE, .BranchSignedE,
++    .Funct3E, .Funct7E, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .XQMac8E, .ALUSelectE, .JumpE, .BranchSignedE,
+     .PCE, .PCLinkE, .FlagsE, .IEUAdrE, .ForwardedSrcAE, .ForwardedSrcBE, .BSelectE, .ZBBSelectE, .BALUControlE, .BMUActiveE, .CZeroE,
+     .StallM, .FlushM, .FWriteIntM, .FIntResM, .SrcAM, .WriteDataM, .FCvtIntW,
+     .StallW, .FlushW, .RegWriteW, .IntDivW, .SquashSCW, .ResultSrcW, .ReadDataW, .FCvtIntResW,
+diff --git a/src/ieu/xqmac8.sv b/src/ieu/xqmac8.sv
+new file mode 100644
+index 000000000..cd64978be
+--- /dev/null
++++ b/src/ieu/xqmac8.sv
+@@ -0,0 +1,27 @@
++///////////////////////////////////////////////////////////////////////////////////////////////
++// xqmac8.sv
++//
++// Course project extension (custom-0, funct7 = 0x2b, funct3 = 0).
++// Eight-lane signed int8 dot product: result = sum over lane i of a[8i+7:8i] * b[8i+7:8i],
++// sign-extended to XLEN. Purely combinational; used as an ALU-class result in the Execute stage.
++// Reference: xqmac8_reference() in the project repo (src/kernels/xqmac8.c).
++///////////////////////////////////////////////////////////////////////////////////////////////
++
++module xqmac8 #(parameter XLEN = 64) (
++  input  logic [XLEN-1:0] A, B,   // eight packed int8 lanes (lane 0 is bits [7:0])
++  output logic [XLEN-1:0] Y       // sum of the eight products, sign-extended
++);
++  // Each product fits in 16 bits signed (|p| <= 16384); the sum of eight fits in 19 bits signed.
++  logic signed [15:0] prod [7:0];
++  logic signed [18:0] sum;
++
++  always_comb begin
++    for (int i = 0; i < 8; i++)
++      prod[i] = $signed(A[8*i +: 8]) * $signed(B[8*i +: 8]);
++    sum = '0;
++    for (int i = 0; i < 8; i++)
++      sum = sum + 19'(prod[i]);
++  end
++
++  assign Y = {{(XLEN-19){sum[18]}}, sum};
++endmodule
