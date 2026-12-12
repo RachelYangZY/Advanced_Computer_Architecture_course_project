@@ -5,6 +5,7 @@
 #
 # Usage: scripts/rtl/build_wally_prog.sh <src.c> [outdir] [march] [mabi]
 #   WALLY   path to a cvw checkout (default ~/cvw-peek)
+#   OPT     optimization flag (default -O); EXTRA_CFLAGS extra compiler flags, for example -DGEMM_XQMAC8
 # Needs libnewlib-dev for the C headers (compiler is told to use /usr/include/newlib).
 # No -lm: the Ubuntu riscv64 toolchain has no libm, and these programs do not use it.
 set -e
@@ -20,7 +21,7 @@ export PATH=$WALLY/bin:/usr/bin:/bin:$HOME/riscv/bin
 export C_INCLUDE_PATH=/usr/include/newlib
 
 mkdir -p "$OUT"
-riscv64-unknown-elf-gcc -o "$OUT/$NAME" -gdwarf-2 -O \
+riscv64-unknown-elf-gcc -o "$OUT/$NAME" -gdwarf-2 ${OPT:--O} ${EXTRA_CFLAGS:-} \
   -march=$MARCH -mabi=$MABI -mcmodel=medany \
   -nostdlib -static -fno-tree-loop-distribute-patterns \
   -T$COMMON/test.ld -I$COMMON \

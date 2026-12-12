@@ -29,6 +29,11 @@ data/imagenet/images/
 data/imagenet_val_subset/*.png
 data/imagenet_calib/*.png
 
+# Presentation material (kept local, not committed)
+docs/presentation/
+docs/figures/mt_*.png
+tools/analysis/plot_midterm_figures.py
+
 # Build and simulator output
 build/
 out/
