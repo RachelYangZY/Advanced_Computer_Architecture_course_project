@@ -76,7 +76,9 @@ int main(void)
         if (out[i] != deit_golden_i8[i]) out_ok = 0;
     }
 
-#if defined(USE_XREQUANT)
+#if defined(GEMM_LDPI) && defined(USE_XREQUANT)
+    const char *name = "X3";
+#elif defined(USE_XREQUANT)
     const char *name = "X1";
 #elif defined(GEMM_XQMAC8)
     const char *name = "X1MAC";

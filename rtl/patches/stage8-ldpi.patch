@@ -1,0 +1,837 @@
+diff --git a/config/rv32e/config.vh b/config/rv32e/config.vh
+index ffaca32fe..0767b0ad7 100644
+--- a/config/rv32e/config.vh
++++ b/config/rv32e/config.vh
+@@ -29,6 +29,8 @@ localparam logic ZIFENCEI_SUPPORTED = 0; // Instruction-Fetch fence
+ localparam logic ZICSR_SUPPORTED    = 0; // CSR Instructions
+ localparam logic ZICCLSM_SUPPORTED  = 0; // Misaligned loads/stores
+ localparam logic ZICOND_SUPPORTED   = 0; // Integer conditional operations
++localparam logic XQMAC8_SUPPORTED   = 0; // custom-0 xqmac8 / xrequant (course project extension)
++localparam logic LDPI_SUPPORTED     = 0; // custom-1 ldpi pre-increment load (course project extension)
+ 
+ // Multiplication & division extensions
+ // M implies (and in the configuration file requires) Zmmul
+diff --git a/config/rv32gc/config.vh b/config/rv32gc/config.vh
+index 3f8286904..02a14bfb8 100644
+--- a/config/rv32gc/config.vh
++++ b/config/rv32gc/config.vh
+@@ -29,6 +29,8 @@ localparam logic ZIFENCEI_SUPPORTED = 1; // Instruction-Fetch fence
+ localparam logic ZICSR_SUPPORTED    = 1; // CSR Instructions
+ localparam logic ZICCLSM_SUPPORTED  = 0; // Misaligned loads/stores
+ localparam logic ZICOND_SUPPORTED   = 1; // Integer conditional operations
++localparam logic XQMAC8_SUPPORTED   = 0; // custom-0 xqmac8 / xrequant (course project extension)
++localparam logic LDPI_SUPPORTED     = 0; // custom-1 ldpi pre-increment load (course project extension)
+ 
+ // Multiplication & division extensions
+ // M implies (and in the configuration file requires) Zmmul
+diff --git a/config/rv32i/config.vh b/config/rv32i/config.vh
+index e49d3e546..a9f7d9d43 100644
+--- a/config/rv32i/config.vh
++++ b/config/rv32i/config.vh
+@@ -29,6 +29,8 @@ localparam logic ZIFENCEI_SUPPORTED = 0; // Instruction-Fetch fence
+ localparam logic ZICSR_SUPPORTED    = 0; // CSR Instructions
+ localparam logic ZICCLSM_SUPPORTED  = 0; // Misaligned loads/stores
+ localparam logic ZICOND_SUPPORTED   = 0; // Integer conditional operations
++localparam logic XQMAC8_SUPPORTED   = 0; // custom-0 xqmac8 / xrequant (course project extension)
++localparam logic LDPI_SUPPORTED     = 0; // custom-1 ldpi pre-increment load (course project extension)
+ 
+ // Multiplication & division extensions
+ // M implies (and in the configuration file requires) Zmmul
+diff --git a/config/rv32imc/config.vh b/config/rv32imc/config.vh
+index 7224b15a4..c569f105f 100644
+--- a/config/rv32imc/config.vh
++++ b/config/rv32imc/config.vh
+@@ -29,6 +29,8 @@ localparam logic ZIFENCEI_SUPPORTED = 0; // Instruction-Fetch fence
+ localparam logic ZICSR_SUPPORTED    = 1; // CSR Instructions
+ localparam logic ZICCLSM_SUPPORTED  = 0; // Misaligned loads/stores
+ localparam logic ZICOND_SUPPORTED   = 0; // Integer conditional operations
++localparam logic XQMAC8_SUPPORTED   = 0; // custom-0 xqmac8 / xrequant (course project extension)
++localparam logic LDPI_SUPPORTED     = 0; // custom-1 ldpi pre-increment load (course project extension)
+ 
+ // Multiplication & division extensions
+ // M implies (and in the configuration file requires) Zmmul
+diff --git a/config/rv32imcb/config.vh b/config/rv32imcb/config.vh
+index d86667d82..cf19c7293 100644
+--- a/config/rv32imcb/config.vh
++++ b/config/rv32imcb/config.vh
+@@ -31,6 +31,8 @@ localparam logic ZIFENCEI_SUPPORTED = 0; // Instruction-Fetch fence
+ localparam logic ZICSR_SUPPORTED    = 1; // CSR Instructions
+ localparam logic ZICCLSM_SUPPORTED  = 0; // Misaligned loads/stores
+ localparam logic ZICOND_SUPPORTED   = 0; // Integer conditional operations
++localparam logic XQMAC8_SUPPORTED   = 0; // custom-0 xqmac8 / xrequant (course project extension)
++localparam logic LDPI_SUPPORTED     = 0; // custom-1 ldpi pre-increment load (course project extension)
+ 
+ // Multiplication & division extensions
+ // M implies (and in the configuration file requires) Zmmul
+diff --git a/config/rv64gc/config.vh b/config/rv64gc/config.vh
+index 8cab74a82..ca8bab1f1 100644
+--- a/config/rv64gc/config.vh
++++ b/config/rv64gc/config.vh
+@@ -29,6 +29,8 @@ localparam logic ZIFENCEI_SUPPORTED = 1; // Instruction-Fetch fence
+ localparam logic ZICSR_SUPPORTED    = 1; // CSR Instructions
+ localparam logic ZICCLSM_SUPPORTED  = 1; // Misaligned loads/stores
+ localparam logic ZICOND_SUPPORTED   = 1; // Integer conditional operations
++localparam logic XQMAC8_SUPPORTED   = 0; // custom-0 xqmac8 / xrequant (course project extension)
++localparam logic LDPI_SUPPORTED     = 0; // custom-1 ldpi pre-increment load (course project extension)
+ 
+ // Multiplication & division extensions
+ // M implies (and in the configuration file requires) Zmmul
+diff --git a/config/rv64i/config.vh b/config/rv64i/config.vh
+index 053138e18..beac70beb 100644
+--- a/config/rv64i/config.vh
++++ b/config/rv64i/config.vh
+@@ -29,6 +29,8 @@ localparam logic ZIFENCEI_SUPPORTED = 0; // Instruction-Fetch fence
+ localparam logic ZICSR_SUPPORTED    = 0; // CSR Instructions
+ localparam logic ZICCLSM_SUPPORTED  = 0; // Misaligned loads/stores
+ localparam logic ZICOND_SUPPORTED   = 0; // Integer conditional operations
++localparam logic XQMAC8_SUPPORTED   = 0; // custom-0 xqmac8 / xrequant (course project extension)
++localparam logic LDPI_SUPPORTED     = 0; // custom-1 ldpi pre-increment load (course project extension)
+ 
+ // Multiplication & division extensions
+ // M implies (and in the configuration file requires) Zmmul
+diff --git a/config/rv64imc/config.vh b/config/rv64imc/config.vh
+new file mode 100644
+index 000000000..4781737e9
+--- /dev/null
++++ b/config/rv64imc/config.vh
+@@ -0,0 +1,229 @@
++//////////////////////////////////////////
++// config.vh
++//
++// Written: David_Harris@hmc.edu 4 January 2021
++// Modified: Jordan Carlin jcarlin@hmc.edu 14 May 2024
++//
++// Purpose: Specify which features of Wally are enabled and set
++//          configuration parameters
++//
++// A component of the Wally configurable RISC-V project.
++//
++// Copyright (C) 2021 Harvey Mudd College & Oklahoma State University
++//
++// SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
++////////////////////////////////////////////////////////////////////////////////////////////////
++
++// RV32 or RV64: XLEN = 32 or 64
++localparam XLEN = 32'd64;
++
++// IEEE 754 compliance
++localparam logic IEEE754 = 0;
++
++// RISC-V configuration per specification
++// Base instruction set (defaults to I if E is not supported)
++localparam logic E_SUPPORTED = 0;
++
++// Integer instruction set extensions
++localparam logic ZIFENCEI_SUPPORTED = 0; // Instruction-Fetch fence
++localparam logic ZICSR_SUPPORTED    = 1; // CSR Instructions
++localparam logic ZICCLSM_SUPPORTED  = 0; // Misaligned loads/stores
++localparam logic ZICOND_SUPPORTED   = 0; // Integer conditional operations
++localparam logic XQMAC8_SUPPORTED   = 1; // custom-0 xqmac8 / xrequant (course project extension)
++localparam logic LDPI_SUPPORTED     = 1; // custom-1 ldpi pre-increment load (course project extension)
++
++// Multiplication & division extensions
++// M implies (and in the configuration file requires) Zmmul
++localparam logic M_SUPPORTED     = 1;
++localparam logic ZMMUL_SUPPORTED = 1;
++
++// Atomic extensions
++// A extension is Zaamo + Zalrsc
++localparam logic ZAAMO_SUPPORTED  = 0;
++localparam logic ZALRSC_SUPPORTED = 0;
++
++// Bit manipulation extensions
++// B extension is Zba + Zbb + Zbs
++localparam logic ZBA_SUPPORTED = 0;
++localparam logic ZBB_SUPPORTED = 0;
++localparam logic ZBS_SUPPORTED = 0;
++localparam logic ZBC_SUPPORTED = 0;
++
++// Scalar crypto extensions
++// Zkn is all 6 of these
++localparam logic ZBKB_SUPPORTED = 0;
++localparam logic ZBKC_SUPPORTED = 0;
++localparam logic ZBKX_SUPPORTED = 0;
++localparam logic ZKND_SUPPORTED = 0;
++localparam logic ZKNE_SUPPORTED = 0;
++localparam logic ZKNH_SUPPORTED = 0;
++
++// Compressed extensions
++// C extension is Zca + Zcf (if RV32 and F supported) + Zcd (if D supported)
++// All compressed extensions require Zca
++localparam logic ZCA_SUPPORTED = 1;
++localparam logic ZCB_SUPPORTED = 0;
++localparam logic ZCF_SUPPORTED = 0; // RV32 only, requires F
++localparam logic ZCD_SUPPORTED = 0; // requires D
++
++// Floating point extensions
++localparam logic F_SUPPORTED   = 0;
++localparam logic D_SUPPORTED   = 0;
++localparam logic Q_SUPPORTED   = 0;
++localparam logic ZFH_SUPPORTED = 0;
++localparam logic ZFA_SUPPORTED = 0;
++
++// privilege modes
++localparam logic S_SUPPORTED = 0; // Supervisor mode
++localparam logic U_SUPPORTED = 1; // User mode
++
++// Supervisor level extensions
++localparam logic SSTC_SUPPORTED = 0; // Supervisor-mode timer interrupts
++
++// Hardware performance counters
++localparam logic ZICNTR_SUPPORTED = 1;
++localparam logic ZIHPM_SUPPORTED  = 1;
++localparam COUNTERS = 12'd7; // mcycle, time, minstret, and mhpmcounter3-6
++
++// Cache-management operation extensions
++localparam logic ZICBOM_SUPPORTED = 0;
++localparam logic ZICBOZ_SUPPORTED = 0;
++localparam logic ZICBOP_SUPPORTED = 0;
++
++// Virtual memory extensions
++localparam logic SV32_SUPPORTED    = 0;
++localparam logic SV39_SUPPORTED    = 0;
++localparam logic SV48_SUPPORTED    = 0;
++localparam logic SV57_SUPPORTED    = 0;
++localparam logic SVPBMT_SUPPORTED  = 0;
++localparam logic SVNAPOT_SUPPORTED = 0;
++localparam logic SVINVAL_SUPPORTED = 0;
++localparam logic SVADU_SUPPORTED   = 0;
++
++
++// LSU microarchitectural Features
++localparam logic BUS_SUPPORTED = 1;
++localparam logic DCACHE_SUPPORTED = 0;
++localparam logic ICACHE_SUPPORTED = 0;
++localparam logic VECTORED_INTERRUPTS_SUPPORTED = 1;
++localparam logic BIGENDIAN_SUPPORTED = 0;
++
++// TLB configuration.  Entries should be a power of 2
++localparam ITLB_ENTRIES = 32'd0;
++localparam DTLB_ENTRIES = 32'd0;
++
++// Cache configuration.  Sizes should be a power of two
++// typical configuration 4 ways, 4096 bytes per way, 256 bit or more lines
++localparam DCACHE_NUMWAYS = 32'd4;
++localparam DCACHE_WAYSIZEINBYTES = 32'd4096;
++localparam DCACHE_LINELENINBITS = 32'd512;
++localparam ICACHE_NUMWAYS = 32'd4;
++localparam ICACHE_WAYSIZEINBYTES = 32'd4096;
++localparam ICACHE_LINELENINBITS = 32'd512;
++localparam CACHE_SRAMLEN = 32'd128;
++
++// Integer Divider Configuration
++// IDIV_BITSPERCYCLE must be 1, 2, or 4
++localparam IDIV_BITSPERCYCLE = 32'd2;
++localparam logic IDIV_ON_FPU = 0;
++
++// Legal number of PMP entries are 0, 16, or 64
++localparam PMP_ENTRIES = 32'd0;
++localparam PMP_G = 32'b0; // grain of 4 bytes is supported for uncached RV32
++
++// Address space
++localparam logic [63:0] RESET_VECTOR = 64'h0000000080000000;
++
++// WFI Timeout Wait
++localparam WFI_TIMEOUT_BIT = 32'd16;
++
++// Peripheral Physical Addresses
++// Peripheral memory space extends from BASE to BASE+RANGE
++// Range should be a thermometer code with 0's in the upper bits and 1s in the lower bits
++localparam logic DTIM_SUPPORTED = 1;
++localparam logic [63:0] DTIM_BASE        = 64'h80000000;
++localparam logic [63:0] DTIM_RANGE       = 64'h007FFFFF;
++localparam logic IROM_SUPPORTED = 1;
++localparam logic [63:0] IROM_BASE        = 64'h80000000;
++localparam logic [63:0] IROM_RANGE       = 64'h007FFFFF;
++localparam logic BOOTROM_SUPPORTED = 0;
++localparam logic [63:0] BOOTROM_BASE     = 64'h00001000;
++localparam logic [63:0] BOOTROM_RANGE    = 64'h00000FFF;
++localparam logic BOOTROM_PRELOAD = 1'b0;
++localparam logic UNCORE_RAM_SUPPORTED = 0;
++localparam logic [63:0] UNCORE_RAM_BASE  = 64'h80000000;
++localparam logic [63:0] UNCORE_RAM_RANGE = 64'h07FFFFFF;
++localparam logic UNCORE_RAM_PRELOAD = 1'b0;
++localparam logic EXT_MEM_SUPPORTED = 0;
++localparam logic [63:0] EXT_MEM_BASE     = 64'h80000000;
++localparam logic [63:0] EXT_MEM_RANGE    = 64'h07FFFFFF;
++localparam logic EXT_IO_SUPPORTED = 0;
++localparam logic [63:0] EXT_IO_BASE      = 64'h00000000;
++localparam logic [63:0] EXT_IO_RANGE     = 64'h00000000;
++localparam logic CLINT_SUPPORTED = 1;
++localparam logic [63:0] CLINT_BASE       = 64'h02000000;
++localparam logic [63:0] CLINT_RANGE      = 64'h0000FFFF;
++localparam logic GPIO_SUPPORTED = 1;
++localparam logic [63:0] GPIO_BASE        = 64'h10060000;
++localparam logic [63:0] GPIO_RANGE       = 64'h000000FF;
++localparam logic UART_SUPPORTED = 1;
++localparam logic [63:0] UART_BASE        = 64'h10000000;
++localparam logic [63:0] UART_RANGE       = 64'h00000007;
++localparam logic PLIC_SUPPORTED = 1;
++localparam logic [63:0] PLIC_BASE        = 64'h0C000000;
++localparam logic [63:0] PLIC_RANGE       = 64'h03FFFFFF;
++localparam logic SDC_SUPPORTED = 0;
++localparam logic [63:0] SDC_BASE         = 64'h00013000;
++localparam logic [63:0] SDC_RANGE        = 64'h00000FFF;
++localparam logic SPI_SUPPORTED = 1;
++localparam logic [63:0] SPI_BASE         = 64'h10040000;
++localparam logic [63:0] SPI_RANGE        = 64'h00000FFF;
++localparam logic PWM_SUPPORTED = 1;
++localparam logic [63:0] PWM_BASE         = 64'h10020000;
++localparam logic [63:0] PWM_RANGE        = 64'h000000FF;
++
++// Bus Interface width
++localparam AHBW = (XLEN);
++
++// Test modes
++
++// AHB
++localparam RAM_LATENCY = 32'b0;
++localparam logic BURST_EN = 1;
++
++// Tie GPIO outputs back to inputs
++localparam logic GPIO_LOOPBACK_TEST = 1;
++localparam logic SPI_LOOPBACK_TEST  = 1;
++
++// Hardware configuration
++localparam UART_PRESCALE = 32'd1;
++localparam PWM_WIDTH = 32'd16;
++
++// Interrupt configuration
++localparam PLIC_NUM_SRC = 32'd14;
++// comment out the following if >=32 sources
++localparam PLIC_NUM_SRC_LT_32 = (PLIC_NUM_SRC < 32);
++localparam PLIC_GPIO_ID = 32'd3;
++localparam PLIC_UART_ID = 32'd10;
++localparam PLIC_SPI_ID = 32'd6;
++localparam PLIC_SDC_ID = 32'd9;
++localparam PLIC_PWM_ID = 32'd11; // base of a contiguous block of 4, one per PWM comparator
++
++// Branch prediction
++localparam logic BPRED_SUPPORTED = 1;
++localparam cvw::bpred_type_t BPRED_TYPE = cvw::BP_STATIC; // BP_GSHARE_BASIC, BP_GLOBAL, BP_GLOBAL_BASIC, BP_TWOBIT, BP_STATIC
++localparam BPRED_SIZE = 32'd10;
++localparam BPRED_NUM_LHR = 32'd6;
++localparam BTB_SIZE = 32'd10;
++localparam RAS_SIZE = 32'd16;
++localparam INSTR_CLASS_PRED = 0;
++
++// FPU division architecture
++localparam RADIX = 32'd4;
++localparam DIVCOPIES = 32'd4;
++
++// Memory synthesis configuration
++localparam logic USE_SRAM = 0;
++localparam logic LATCH_BASED_REGISTERFILE = 0; // integer register file built from latches for smaller ASIC area, or flops for FPGAs
++
++`include "config-shared.vh"
+diff --git a/config/shared/parameter-defs.vh b/config/shared/parameter-defs.vh
+index e50591863..df8cbc147 100644
+--- a/config/shared/parameter-defs.vh
++++ b/config/shared/parameter-defs.vh
+@@ -30,6 +30,8 @@ localparam cvw_t P = '{
+   ZICBOP_SUPPORTED :     ZICBOP_SUPPORTED,
+   ZICCLSM_SUPPORTED :    ZICCLSM_SUPPORTED,
+   ZICOND_SUPPORTED :     ZICOND_SUPPORTED,
++  XQMAC8_SUPPORTED :     XQMAC8_SUPPORTED,
++  LDPI_SUPPORTED :       LDPI_SUPPORTED,
+   SVPBMT_SUPPORTED :     SVPBMT_SUPPORTED,
+   SVNAPOT_SUPPORTED :    SVNAPOT_SUPPORTED,
+   SVINVAL_SUPPORTED :    SVINVAL_SUPPORTED,
+diff --git a/src/cvw.sv b/src/cvw.sv
+index 4c4e4824e..250e58b98 100644
+--- a/src/cvw.sv
++++ b/src/cvw.sv
+@@ -107,6 +107,8 @@ typedef struct packed {
+   logic         ZICBOP_SUPPORTED;
+   logic         ZICCLSM_SUPPORTED;
+   logic         ZICOND_SUPPORTED;
++  logic         XQMAC8_SUPPORTED;
++  logic         LDPI_SUPPORTED;
+   logic         ZAAMO_SUPPORTED;
+   logic         ZALRSC_SUPPORTED;
+ 
+diff --git a/src/ieu/controller.sv b/src/ieu/controller.sv
+index 960c94ad5..55ec421fe 100644
+--- a/src/ieu/controller.sv
++++ b/src/ieu/controller.sv
+@@ -40,6 +40,7 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   output logic        PCSrcE,                  // Select signal to choose next PC (for datapath and Hazard unit)
+   output logic        ALUSrcAE, ALUSrcBE,      // ALU operands
+   output logic        ALUResultSrcE,           // Selects result to pass on to Memory stage
++  output logic        XQMac8E,                 // xqmac8 instruction in Execute (selects xqmac8 unit result)
+   output logic [2:0]  ALUSelectE,              // ALU mux select signal
+   output logic [2:0]  Funct3E,                 // Instruction's funct3 field
+   output logic [6:0]  Funct7E,                 // Instruction's funct7 field
+@@ -55,6 +56,7 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   output logic        BMUActiveE,              // Bit manipulation instruction being executed
+   output logic [1:0]  CZeroE,                  // {czero.nez, czero.eqz} instructions active
+   output logic        MDUActiveE,              // Mul/Div instruction being executed
++  output logic        XReqE,                   // xrequant instruction in Execute (handled in the MDU, like mul)
+   output logic [3:0]  CMOpM,                   // 1: cbo.inval; 2: cbo.clean; 4: cbo.flush; 8: cbo.zero
+   output logic        IFUPrefetchE,            // instruction prefetch
+   output logic        LSUPrefetchM,            // data prefetch
+@@ -73,6 +75,8 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   input  logic        StallW, FlushW,          // Stall, flush Writeback stage
+   output logic        RegWriteW, IntDivW,      // Instruction writes a register, is an integer divide
+   output logic [2:0]  ResultSrcW,              // Select source of result to write back to register file
++  output logic        PtrWriteW,               // ldpi in Writeback: write the updated pointer through the second write port
++  output logic [4:0]  PtrRegW,                 // Pointer register (rs1) of that ldpi
+   // Stall during CSRs
+   output logic        CSRWriteFenceM,          // CSR write or fence instruction; needs to flush the following instructions
+   output logic [4:0]  RdE, RdM,                // Pipelined destination registers
+@@ -233,6 +237,27 @@ module controller import cvw::*; #(parameter cvw_t P) (
+     assign IWValidFunct3D = 1'b1;
+   end
+ 
++  // Course project extension: custom-0 opcode (0x0b), funct7 = 0x2b, funct3 = 0 (xqmac8) or 1 (xrequant).
++  // Stage 1 is decode only: both are decoded as R-type ALU operations, so funct3 0 behaves as add and funct3 1 as sll.
++  // The real datapaths replace this in later stages. Any other funct3 or funct7 stays an illegal instruction.
++  logic XCustomFunctD;
++  assign XCustomFunctD = P.XQMAC8_SUPPORTED & (Funct7D == 7'b0101011) & (Funct3D[2:1] == 2'b00);
++  // Stage 2: xqmac8 (funct3 = 0) is an ALU-class operation whose result comes from the xqmac8 unit in Execute.
++  logic XQMac8D, XReqD;
++  assign XQMac8D = XCustomFunctD & (InstrD[6:0] == 7'b0001011) & (Funct3D == 3'b000);
++  // Stage 3: xrequant (funct3 = 1) is a multiply-class operation: it is controlled like mul (result from the
++  // MDU in Writeback, dependents stalled), and the MDU finishes it in the Memory stage.
++  assign XReqD   = XCustomFunctD & (InstrD[6:0] == 7'b0001011) & (Funct3D == 3'b001);
++
++  // Course project extension: ldpi rd, imm(rs1) (custom-1 opcode 0x2b, I-type, funct3 = 3):
++  //   rs1 = rs1 + imm; rd = mem64[rs1]   (pre-increment: the load address is the new pointer value)
++  // It is decoded exactly like ld. The ALU address sum (rs1 + imm) is also the new value of rs1, which
++  // travels with the load to Writeback and is written through a second register file write port.
++  // rd == rs1 and rd == x0 are reserved (undefined result in hardware).
++  logic LdPiD, LdPiE, LdPiM, LdPiW;            // ldpi instruction in each stage
++  logic [4:0] Rs1M, Rs1W;                      // pointer register, pipelined to Writeback
++  assign LdPiD = P.LDPI_SUPPORTED & (OpD == 7'b0101011) & (Funct3D == 3'b011);
++
+   // Main Instruction Decoder
+   /* verilator lint_off CASEINCOMPLETE */
+   always_comb begin
+@@ -241,6 +266,8 @@ module controller import cvw::*; #(parameter cvw_t P) (
+     // RegWrite_ImmSrc_ALUSrc(A_B)_MemRW_ResultSrc_Branch_ALUOp_Jump_ALUResultSrc_BaseW64_CSRRead_Privileged_Fence_MDU_Atomic_CMO_Illegal
+       7'b0000011: if (LFunctD)
+                       ControlsD = `CTRLW'b1_000_01_10_001_0_0_0_0_0_0_0_0_0_00_0_0; // loads
++      7'b0101011: if (LdPiD)
++                      ControlsD = `CTRLW'b1_000_01_10_001_0_0_0_0_0_0_0_0_0_00_0_0; // custom-1 ldpi: a load that also updates rs1
+       7'b0000111: if (FLSFunctD)
+                       ControlsD = `CTRLW'b0_000_01_10_001_0_0_0_0_0_0_0_0_0_00_0_1; // flw - only legal if FP supported
+       7'b0001111: if (FenceFunctD) begin
+@@ -251,6 +278,9 @@ module controller import cvw::*; #(parameter cvw_t P) (
+                   end else if (CMOFunctD) begin // exclusion-tag: cmo-decode
+                       ControlsD = `CTRLW'b0_101_01_00_000_0_0_0_0_0_0_0_0_0_00_1_0; // CMO Instruction
+                   end
++      7'b0001011: if (XCustomFunctD)
++                      ControlsD = XReqD ? `CTRLW'b1_000_00_00_011_0_0_0_0_0_0_0_0_1_00_0_0  // custom-0 xrequant: like mul (ResultSrc = MDU, MDU = 1)
++                                        : `CTRLW'b1_000_00_00_000_0_1_0_0_0_0_0_0_0_00_0_0; // custom-0 xqmac8: R-type ALU op
+       7'b0010011: if (IFunctD)
+                       ControlsD = `CTRLW'b1_000_01_00_000_0_1_0_0_0_0_0_0_0_00_0_0; // I-type ALU
+       7'b0010111:     ControlsD = `CTRLW'b1_100_11_00_000_0_0_0_0_0_0_0_0_0_00_0_0; // auipc
+@@ -417,9 +447,9 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   flopenrc #(1)  controlregD(clk, reset, FlushD, ~StallD, 1'b1, InstrValidD);
+ 
+   // Execute stage pipeline control register and logic
+-  flopenrc #(45) controlregE(clk, reset, FlushE, ~StallE,
+-                             {ALUSelectD, RegWriteD, ResultSrcD, MemRWD, JumpD, BranchD, ALUSrcAD, ALUSrcBD, ALUResultSrcD, CSRReadD, CSRWriteD, PrivilegedD, Funct3D, Funct7D, W64D, BUW64D, SubArithD, MDUD, AtomicD, InvalidateICacheD, FlushDCacheD, FenceD, CMOpD, IFUPrefetchD, LSUPrefetchD, CZeroD, InstrValidD},
+-                             {ALUSelectE, IEURegWriteE, ResultSrcE, MemRWE, JumpE, BranchE, ALUSrcAE, ALUSrcBE, ALUResultSrcE, CSRReadE, CSRWriteE, PrivilegedE, Funct3E, Funct7E, W64E, UW64E, SubArithE, MDUE, AtomicE, InvalidateICacheE, FlushDCacheE, FenceE, CMOpE, IFUPrefetchE, LSUPrefetchE, CZeroE, InstrValidE});
++  flopenrc #(48) controlregE(clk, reset, FlushE, ~StallE,
++                             {LdPiD, XReqD, XQMac8D, ALUSelectD, RegWriteD, ResultSrcD, MemRWD, JumpD, BranchD, ALUSrcAD, ALUSrcBD, ALUResultSrcD, CSRReadD, CSRWriteD, PrivilegedD, Funct3D, Funct7D, W64D, BUW64D, SubArithD, MDUD, AtomicD, InvalidateICacheD, FlushDCacheD, FenceD, CMOpD, IFUPrefetchD, LSUPrefetchD, CZeroD, InstrValidD},
++                             {LdPiE, XReqE, XQMac8E, ALUSelectE, IEURegWriteE, ResultSrcE, MemRWE, JumpE, BranchE, ALUSrcAE, ALUSrcBE, ALUResultSrcE, CSRReadE, CSRWriteE, PrivilegedE, Funct3E, Funct7E, W64E, UW64E, SubArithE, MDUE, AtomicE, InvalidateICacheE, FlushDCacheE, FenceE, CMOpE, IFUPrefetchE, LSUPrefetchE, CZeroE, InstrValidE});
+   flopenrc #(5)  Rs1EReg(clk, reset, FlushE, ~StallE, Rs1D, Rs1E);
+   flopenrc #(5)  Rs2EReg(clk, reset, FlushE, ~StallE, Rs2D, Rs2E);
+   flopenrc #(5)  RdEReg(clk, reset, FlushE, ~StallE, RdD, RdE);
+@@ -441,16 +471,20 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   assign IntDivE = MDUE & Funct3E[2]; // Integer division operation
+ 
+   // Memory stage pipeline control register
+-  flopenrc #(25) controlregM(clk, reset, FlushM, ~StallM,
+-                             {RegWriteE, ResultSrcE, MemRWE, CSRReadE, CSRWriteE, PrivilegedE, Funct3E, FWriteIntE, AtomicE, InvalidateICacheE, FlushDCacheE, FenceE, InstrValidE, IntDivE, CMOpE, LSUPrefetchE},
+-                             {RegWriteM, ResultSrcM, MemRWM, CSRReadM, CSRWriteM, PrivilegedM, Funct3M, FWriteIntM, AtomicM, InvalidateICacheM, FlushDCacheM, FenceM, InstrValidM, IntDivM, CMOpM, LSUPrefetchM});
++  flopenrc #(26) controlregM(clk, reset, FlushM, ~StallM,
++                             {LdPiE, RegWriteE, ResultSrcE, MemRWE, CSRReadE, CSRWriteE, PrivilegedE, Funct3E, FWriteIntE, AtomicE, InvalidateICacheE, FlushDCacheE, FenceE, InstrValidE, IntDivE, CMOpE, LSUPrefetchE},
++                             {LdPiM, RegWriteM, ResultSrcM, MemRWM, CSRReadM, CSRWriteM, PrivilegedM, Funct3M, FWriteIntM, AtomicM, InvalidateICacheM, FlushDCacheM, FenceM, InstrValidM, IntDivM, CMOpM, LSUPrefetchM});
+   flopenrc #(5)  RdMReg(clk, reset, FlushM, ~StallM, RdE, RdM);
++  flopenrc #(5)  Rs1MReg(clk, reset, FlushM, ~StallM, Rs1E, Rs1M);
+ 
+   // Writeback stage pipeline control register
+-  flopenrc #(5) controlregW(clk, reset, FlushW, ~StallW,
+-                            {RegWriteM, ResultSrcM, IntDivM},
+-                            {RegWriteW, ResultSrcW, IntDivW});
++  flopenrc #(6) controlregW(clk, reset, FlushW, ~StallW,
++                            {LdPiM, RegWriteM, ResultSrcM, IntDivM},
++                            {LdPiW, RegWriteW, ResultSrcW, IntDivW});
+   flopenrc #(5) RdWReg(clk, reset, FlushW, ~StallW, RdM, RdW);
++  flopenrc #(5) Rs1WReg(clk, reset, FlushW, ~StallW, Rs1M, Rs1W);
++  assign PtrWriteW = LdPiW;                    // second write port: rs1 <- address of the load (IFResultW)
++  assign PtrRegW   = Rs1W;
+ 
+   // Flush F, D, and E stages on a CSR write or Fence.I or SFence.VMA
+   assign CSRWriteFenceM = CSRWriteM | FenceM;
+@@ -476,5 +510,11 @@ module controller import cvw::*; #(parameter cvw_t P) (
+   assign CSRRdStallD = CSRReadE & MatchDE;
+   assign MDUStallD = MDUE & MatchDE; // Int mult/div is at least two cycle latency, even when coming from the FDIV
+   assign FCvtIntStallD = FCvtIntE & MatchDE; // FPU to Integer transfers have single-cycle latency except fcvt
+-  assign StructuralStallD = LoadStallD | StoreStallD | CSRRdStallD | MDUStallD | FCvtIntStallD;
++  // The updated pointer of an ldpi is not forwarded: it is written to the register file in Writeback and a
++  // Decode-stage reader sees it in the cycle the ldpi is in Writeback. A reader of rs1 stalls while the ldpi
++  // is in Execute or Memory. (In the GEMM loop the next use of the same pointer is many instructions later.)
++  logic PtrStallD;
++  assign PtrStallD = (LdPiE & (Rs1E != 5'b0) & ((Rs1D == Rs1E) | (Rs2D == Rs1E))) |
++                     (LdPiM & (Rs1M != 5'b0) & ((Rs1D == Rs1M) | (Rs2D == Rs1M)));
++  assign StructuralStallD = LoadStallD | StoreStallD | CSRRdStallD | MDUStallD | FCvtIntStallD | PtrStallD;
+ endmodule
+diff --git a/src/ieu/datapath.sv b/src/ieu/datapath.sv
+index 35ffc14d5..3b64371ac 100644
+--- a/src/ieu/datapath.sv
++++ b/src/ieu/datapath.sv
+@@ -33,6 +33,7 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+   input  logic              SubArithE,               // Subtraction or arithmetic shift
+   input  logic              ALUSrcAE, ALUSrcBE,      // ALU operands
+   input  logic              ALUResultSrcE,           // Selects result to pass on to Memory stage
++  input  logic              XQMac8E,                 // xqmac8 instruction in Execute (selects xqmac8 unit result)
+   input  logic [2:0]        ALUSelectE,              // ALU mux select signal
+   input  logic              JumpE,                   // Jump (jal or jalr) instruction
+   input  logic              BranchSignedE,           // Branch comparison operands are signed (if it's a branch)
+@@ -53,6 +54,8 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+   // Writeback stage signals
+   input  logic              StallW, FlushW,          // Stall, flush Writeback stage
+   input  logic              RegWriteW, IntDivW,      // Write register file, integer divide instruction
++  input  logic              PtrWriteW,               // ldpi: also write the updated pointer (second write port)
++  input  logic [4:0]        PtrRegW,                 // register receiving the updated pointer
+   input  logic              SquashSCW,               // Squash a store conditional when a conflict arose
+   input  logic [2:0]        ResultSrcW,              // Select source of result to write back to register file
+   input  logic [P.XLEN-1:0] FCvtIntResW,             // FPU convert fp to integer result
+@@ -71,6 +74,7 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+   logic [P.XLEN-1:0] ImmExtE;                        // Extended immediate in Execute stage
+   logic [P.XLEN-1:0] SrcAE, SrcBE;                   // ALU operands
+   logic [P.XLEN-1:0] ALUResultE, AltResultE, IEUResultE; // ALU result, Alternative result (ImmExtE or PC+4), result of execution stage
++  logic [P.XLEN-1:0] IEUBaseResultE;                 // Execute result before the xqmac8 unit is considered
+   logic [P.XLEN-1:0] IEUAdrRawE;                     // ALU sum before clearing bit 0 of a jump target
+   // Memory stage signals
+   logic [P.XLEN-1:0] IEUResultM;                     // Result from execution stage
+@@ -83,7 +87,9 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+   logic [P.XLEN-1:0] MulDivResultW;                  // Multiply always comes from MDU.  Divide could come from MDU or FPU (when using fdivsqrt for integer division)
+ 
+   // Decode stage
+-  regfile #(P.XLEN, P.E_SUPPORTED, P.LATCH_BASED_REGISTERFILE) regf(clk, reset, RegWriteW, Rs1D, Rs2D, RdW, ResultW, R1D, R2D);
++  // ldpi: the load address (= rs1 + imm) is IFResultW; it is written back to rs1 through write port 4
++  regfile #(P.XLEN, P.E_SUPPORTED, P.LATCH_BASED_REGISTERFILE) regf(clk, reset, RegWriteW, Rs1D, Rs2D, RdW, ResultW,
++                                                                    PtrWriteW & P.LDPI_SUPPORTED & (PtrRegW != 5'b0), PtrRegW, IFResultW, R1D, R2D);
+   extend #(P)        ext(.InstrD(InstrD[31:7]), .ImmSrcD, .ImmExtD);
+ 
+   // Execute stage pipeline register and logic
+@@ -101,7 +107,17 @@ module datapath import cvw::*; #(parameter cvw_t P) (
+   // always even, so masking on JumpE alone is sufficient and leaves load/store addresses untouched.
+   assign IEUAdrE = {IEUAdrRawE[P.XLEN-1:1], IEUAdrRawE[0] & ~JumpE};
+   mux2  #(P.XLEN)  altresultmux(ImmExtE, PCLinkE, JumpE, AltResultE);
+-  mux2  #(P.XLEN)  ieuresultmux(ALUResultE, AltResultE, ALUResultSrcE, IEUResultE);
++  mux2  #(P.XLEN)  ieuresultmux(ALUResultE, AltResultE, ALUResultSrcE, IEUBaseResultE);
++
++  // Course project extension: xqmac8 is an ALU-class operation. It reads the forwarded operands and
++  // its result joins the Execute-stage result, so it forwards from M and W like any ALU result.
++  if (P.XQMAC8_SUPPORTED) begin : xqmac8gen
++    logic [P.XLEN-1:0] XQMac8ResultE;
++    xqmac8 #(P.XLEN) xqmac8unit(ForwardedSrcAE, ForwardedSrcBE, XQMac8ResultE);
++    mux2  #(P.XLEN)  xqmac8mux(IEUBaseResultE, XQMac8ResultE, XQMac8E, IEUResultE);
++  end else begin : noxqmac8
++    assign IEUResultE = IEUBaseResultE;
++  end
+ 
+   // Memory stage pipeline register
+   flopenrc #(P.XLEN) SrcAMReg(clk, reset, FlushM, ~StallM, SrcAE, SrcAM);
+diff --git a/src/ieu/ieu.sv b/src/ieu/ieu.sv
+index 5da83061a..7d0a3cb7c 100644
+--- a/src/ieu/ieu.sv
++++ b/src/ieu/ieu.sv
+@@ -35,6 +35,7 @@ module ieu import cvw::*; #(parameter cvw_t P) (
+   output logic [P.XLEN-1:0] ForwardedSrcAE, ForwardedSrcBE,   // ALU src inputs before the mux choosing between them and PCE to put in srcA/B
+   output logic [4:0]        RdE,                              // Destination register
+   output logic              MDUActiveE,                       // Mul/Div instruction being executed
++  output logic              XReqE,                            // xrequant instruction in Execute (handled in the MDU)
+   output logic [3:0]        CMOpM,                            // 1: cbo.inval; 2: cbo.clean; 4: cbo.flush; 8: cbo.zero
+   output logic              IFUPrefetchE,                     // instruction prefetch
+   output logic              LSUPrefetchM,                     // data prefetch
+@@ -75,6 +76,7 @@ module ieu import cvw::*; #(parameter cvw_t P) (
+   logic       ALUSrcAE, ALUSrcBE;                             // ALU source operands
+   logic [2:0] ResultSrcW;                                     // Selects result in Writeback stage
+   logic       ALUResultSrcE;                                  // Selects ALU result to pass on to Memory stage
++  logic       XQMac8E;                                        // xqmac8 instruction in Execute
+   logic [2:0] ALUSelectE;                                     // ALU select mux signal
+   logic       FWriteIntM;                                     // FPU writing to integer register file
+   logic       IntDivW;                                        // Integer divide instruction
+@@ -91,6 +93,8 @@ module ieu import cvw::*; #(parameter cvw_t P) (
+   logic [4:0] Rs2E;                                           // Source registers
+   logic [1:0] ForwardAE, ForwardBE;                           // Select signals for forwarding multiplexers
+   logic       RegWriteW;                                      // Register will be written in Writeback stage
++  logic       PtrWriteW;                                      // ldpi: second register write (pointer update) in Writeback stage
++  logic [4:0] PtrRegW;                                        // register written by that second write
+   logic       BranchSignedE;                                  // Branch does signed comparison on operands
+   logic       BMUActiveE;                                     // Bit manipulation instruction being executed
+   logic [1:0] CZeroE;                                         // {czero.nez, czero.eqz} instructions active
+@@ -100,20 +104,20 @@ module ieu import cvw::*; #(parameter cvw_t P) (
+     .IllegalIEUFPUInstrD, .IllegalBaseInstrD,
+     .StructuralStallD, .LoadStallD, .StoreStallD, .Rs1D, .Rs2D, .Rs2E,
+     .StallE, .FlushE, .FlagsE, .FWriteIntE,
+-    .PCSrcE, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .ALUSelectE,
++    .PCSrcE, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .XQMac8E, .ALUSelectE,
+     .Funct3E, .Funct7E, .IntDivE, .W64E, .UW64E, .SubArithE, .BranchD, .BranchE, .JumpD, .JumpE,
+-    .BranchSignedE, .BSelectE, .ZBBSelectE, .BALUControlE, .BMUActiveE, .CZeroE, .MDUActiveE,
++    .BranchSignedE, .BSelectE, .ZBBSelectE, .BALUControlE, .BMUActiveE, .CZeroE, .MDUActiveE, .XReqE,
+     .FCvtIntE, .ForwardAE, .ForwardBE, .CMOpM, .IFUPrefetchE, .LSUPrefetchM,
+     .StallM, .FlushM, .MemRWE, .MemRWM, .CSRReadM, .CSRWriteM, .PrivilegedM, .AtomicM, .Funct3M,
+     .FlushDCacheM, .InstrValidM, .InstrValidE, .InstrValidD, .FWriteIntM,
+-    .StallW, .FlushW, .RegWriteW, .IntDivW, .ResultSrcW, .CSRWriteFenceM, .InvalidateICacheM,
++    .StallW, .FlushW, .RegWriteW, .IntDivW, .ResultSrcW, .PtrWriteW, .PtrRegW, .CSRWriteFenceM, .InvalidateICacheM,
+     .RdW, .RdE, .RdM);
+ 
+   datapath #(P) dp(
+     .clk, .reset, .ImmSrcD, .InstrD, .Rs1D, .Rs2D, .Rs2E, .StallE, .FlushE, .ForwardAE, .ForwardBE, .W64E, .UW64E, .SubArithE,
+-    .Funct3E, .Funct7E, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .ALUSelectE, .JumpE, .BranchSignedE,
++    .Funct3E, .Funct7E, .ALUSrcAE, .ALUSrcBE, .ALUResultSrcE, .XQMac8E, .ALUSelectE, .JumpE, .BranchSignedE,
+     .PCE, .PCLinkE, .FlagsE, .IEUAdrE, .ForwardedSrcAE, .ForwardedSrcBE, .BSelectE, .ZBBSelectE, .BALUControlE, .BMUActiveE, .CZeroE,
+     .StallM, .FlushM, .FWriteIntM, .FIntResM, .SrcAM, .WriteDataM, .FCvtIntW,
+-    .StallW, .FlushW, .RegWriteW, .IntDivW, .SquashSCW, .ResultSrcW, .ReadDataW, .FCvtIntResW,
++    .StallW, .FlushW, .RegWriteW, .PtrWriteW, .PtrRegW, .IntDivW, .SquashSCW, .ResultSrcW, .ReadDataW, .FCvtIntResW,
+     .CSRReadValW, .MDUResultW, .FIntDivResultW, .RdW);
+ endmodule
+diff --git a/src/ieu/regfile.sv b/src/ieu/regfile.sv
+index fda4839ac..4f63c1c32 100644
+--- a/src/ieu/regfile.sv
++++ b/src/ieu/regfile.sv
+@@ -21,6 +21,9 @@ module regfile #(parameter XLEN, E_SUPPORTED, LATCH_BASED) (
+   input  logic             we3,                 // Write enable
+   input  logic [4:0]       a1, a2, a3,          // Source registers to read (a1, a2), destination register to write (a3)
+   input  logic [XLEN-1:0]  wd3,                 // Write data for port 3
++  input  logic             we4,                 // Course project: second write port (ldpi pointer update), write enable
++  input  logic [4:0]       a4,                  // second write port, destination register
++  input  logic [XLEN-1:0]  wd4,                 // second write port, write data
+   output logic [XLEN-1:0]  rd1, rd2);           // Read data for ports 1, 2
+ 
+   localparam NUMREGS = E_SUPPORTED ? 16 : 32;   // only 16 registers in E mode
+@@ -41,18 +44,22 @@ module regfile #(parameter XLEN, E_SUPPORTED, LATCH_BASED) (
+     // This replaces a flop and a write-enable mux per bit with one latch.  A clock gate per register,
+     // clocked by ~clk, opens the latches; wd3 comes from a Writeback-stage flop, so it is stable while clk is low.
+     logic [NUMREGS-1:1] WriteEn, WriteClk;
+-    logic [XLEN-1:0]    WriteData;
++    logic [XLEN-1:0]    WriteData [NUMREGS-1:1];
+     for (genvar r = 1; r < NUMREGS; r++) begin : rows
+-      assign WriteEn[r] = reset | we3 & (a3 == r);
++      assign WriteEn[r] = reset | (we3 & (a3 == r)) | (we4 & (a4 == r));
+       clockgate cg(.clk(~clk), .en(WriteEn[r]), .gclk(WriteClk[r]));
++      // port 3 wins if both ports target the same register
++      assign WriteData[r] = reset ? '0 : (we3 & (a3 == r)) ? wd3 : wd4;
+     end
+-    assign WriteData = reset ? '0 : wd3;
+     always_latch
+-      for (i=1; i<NUMREGS; i++) if (WriteClk[i]) rf[i] = WriteData;
++      for (i=1; i<NUMREGS; i++) if (WriteClk[i]) rf[i] = WriteData[i];
+   end else begin : regs
+     always_ff @(negedge clk)
+       if (reset) for (i=1; i<NUMREGS; i++) rf[i] <= '0;
+-      else       if (we3)                  rf[a3] <= wd3;
++      else begin
++        if (we4) rf[a4] <= wd4;
++        if (we3) rf[a3] <= wd3;   // port 3 wins if both ports target the same register
++      end
+   end
+ 
+   assign rd1 = (a1 != 0) ? rf[a1] : 0;
+diff --git a/src/ieu/xqmac8.sv b/src/ieu/xqmac8.sv
+new file mode 100644
+index 000000000..cd64978be
+--- /dev/null
++++ b/src/ieu/xqmac8.sv
+@@ -0,0 +1,27 @@
++///////////////////////////////////////////////////////////////////////////////////////////////
++// xqmac8.sv
++//
++// Course project extension (custom-0, funct7 = 0x2b, funct3 = 0).
++// Eight-lane signed int8 dot product: result = sum over lane i of a[8i+7:8i] * b[8i+7:8i],
++// sign-extended to XLEN. Purely combinational; used as an ALU-class result in the Execute stage.
++// Reference: xqmac8_reference() in the project repo (src/kernels/xqmac8.c).
++///////////////////////////////////////////////////////////////////////////////////////////////
++
++module xqmac8 #(parameter XLEN = 64) (
++  input  logic [XLEN-1:0] A, B,   // eight packed int8 lanes (lane 0 is bits [7:0])
++  output logic [XLEN-1:0] Y       // sum of the eight products, sign-extended
++);
++  // Each product fits in 16 bits signed (|p| <= 16384); the sum of eight fits in 19 bits signed.
++  logic signed [15:0] prod [7:0];
++  logic signed [18:0] sum;
++
++  always_comb begin
++    for (int i = 0; i < 8; i++)
++      prod[i] = $signed(A[8*i +: 8]) * $signed(B[8*i +: 8]);
++    sum = '0;
++    for (int i = 0; i < 8; i++)
++      sum = sum + 19'(prod[i]);
++  end
++
++  assign Y = {{(XLEN-19){sum[18]}}, sum};
++endmodule
+diff --git a/src/mdu/mdu.sv b/src/mdu/mdu.sv
+index a7d920c0c..27e30c64e 100644
+--- a/src/mdu/mdu.sv
++++ b/src/mdu/mdu.sv
+@@ -24,6 +24,7 @@ module mdu import cvw::*; #(parameter cvw_t P) (
+   input  logic [2:0]        Funct3E, Funct3M,               // type of MDU operation
+   input  logic              IntDivE, W64E,                  // Integer division/remainder, and W-type instructions
+   input  logic              MDUActiveE,                     // Mul/Div instruction being executed
++  input  logic              XReqE,                          // xrequant instruction being executed (course project extension)
+   output logic [P.XLEN-1:0] MDUResultW,                     // multiply/divide result
+   output logic              DivBusyE                        // busy signal to stall pipeline in Execute stage
+ );
+@@ -31,7 +32,8 @@ module mdu import cvw::*; #(parameter cvw_t P) (
+   logic [P.XLEN*2-1:0]      ProdM;                          // double-width product from mul
+   logic [P.XLEN-1:0]        QuotM, RemM;                    // quotient and remainder from divider
+   logic [P.XLEN-1:0]        PrelimResultM;                  // selected result before W truncation
+-  logic [P.XLEN-1:0]        MDUResultM;                     // result after W truncation
++  logic [P.XLEN-1:0]        MDUBaseResultM;                 // mul/div result after W truncation
++  logic [P.XLEN-1:0]        MDUResultM;                     // result written back (mul/div, or xrequant)
+   logic                     W64M;                           // W-type instruction
+ 
+   // Multiplier
+@@ -67,9 +69,22 @@ module mdu import cvw::*; #(parameter cvw_t P) (
+   // Handle sign extension for W-type instructions
+   flopenrc #(1) W64MReg(clk, reset, FlushM, ~StallM, W64E, W64M);
+   if (P.XLEN == 64) begin : resmux // RV64 has W-type instructions
+-    assign MDUResultM = W64M ? {{32{PrelimResultM[31]}}, PrelimResultM[31:0]} : PrelimResultM;
++    assign MDUBaseResultM = W64M ? {{32{PrelimResultM[31]}}, PrelimResultM[31:0]} : PrelimResultM;
+   end else begin : resmux // RV32 has no W-type instructions
+-    assign MDUResultM = PrelimResultM;
++    assign MDUBaseResultM = PrelimResultM;
++  end
++
++  // Course project extension: xrequant is executed like mul. Execute: left shift and 32x32 multiply;
++  // Memory: rounding, shift, zero point, saturation. The result takes the place of the mul/div result,
++  // so dependents are stalled by the same MDUStallD logic as for mul.
++  if (P.XQMAC8_SUPPORTED && P.XLEN == 64) begin : xreq
++    logic              XReqM;
++    logic [P.XLEN-1:0] XReqResultM;
++    flopenrc #(1) XReqMReg(clk, reset, FlushM, ~StallM, XReqE, XReqM);
++    xrequant #(P.XLEN) xrequant(.clk, .reset, .StallM, .FlushM, .ForwardedSrcAE, .ForwardedSrcBE, .ResultM(XReqResultM));
++    assign MDUResultM = XReqM ? XReqResultM : MDUBaseResultM;
++  end else begin : noxreq
++    assign MDUResultM = MDUBaseResultM;
+   end
+ 
+   // Writeback stage pipeline register
+diff --git a/src/mdu/xrequant.sv b/src/mdu/xrequant.sv
+new file mode 100644
+index 000000000..ddf592aef
+--- /dev/null
++++ b/src/mdu/xrequant.sv
+@@ -0,0 +1,84 @@
++///////////////////////////////////////////////////////////////////////////////////////////////
++// xrequant.sv
++//
++// Course project extension (custom-0, funct7 = 0x2b, funct3 = 1): TFLite-exact requantization.
++//   rs1[31:0]   accumulator (signed)
++//   rs2[31:0]   multiplier (signed Q31),  rs2[39:32] zero point (signed),
++//   rs2[47:40]  shift field (signed int8, clamped to -31..31),  rs2[49] 1 = round half away, 0 = half up
++//   rd = sext8(sat_int8(round_shift(srdhm(acc << max(sh,0), mult), max(-sh,0)) + zp))
++// Reference: xrequant_reference() in the project repo (src/kernels/xrequant_ref.h).
++//
++// Pipelined like mul: Execute does the left shift and the 32x32 multiply and registers the product
++// (plus the few control bits needed later); Memory adds the nudge, truncates, rounds, adds the zero
++// point and saturates. No operand value traps.
++///////////////////////////////////////////////////////////////////////////////////////////////
++
++module xrequant #(parameter XLEN = 64) (
++  input  logic            clk, reset,
++  input  logic            StallM, FlushM,
++  input  logic [XLEN-1:0] ForwardedSrcAE, ForwardedSrcBE,   // rs1 (accumulator), rs2 (packed operand), Execute stage
++  output logic [XLEN-1:0] ResultM                           // sign-extended int8 result, Memory stage
++);
++
++  // ---------------- Execute stage ----------------
++  logic signed [31:0] acc, mult, x;
++  logic signed [7:0]  field;
++  logic [4:0]         left, right;
++  logic signed [63:0] prodE;
++  logic               minminE;            // INT32_MIN * INT32_MIN (saturates to INT32_MAX)
++  logic               halfAwayE;
++  logic [7:0]         zpE;
++
++  assign acc   = ForwardedSrcAE[31:0];
++  assign mult  = ForwardedSrcBE[31:0];
++  assign field = ForwardedSrcBE[47:40];
++  assign zpE        = ForwardedSrcBE[39:32];
++  assign halfAwayE  = ForwardedSrcBE[49];
++
++  // clamp the shift to -31..31: left = max(sh, 0), right = max(-sh, 0)
++  always_comb begin
++    if (field > 8'sd31)       begin left = 5'd31;          right = 5'd0;  end
++    else if (field > 8'sd0)   begin left = field[4:0];     right = 5'd0;  end
++    else if (field < -8'sd31) begin left = 5'd0;           right = 5'd31; end
++    else                      begin left = 5'd0;           right = 5'(-field); end
++  end
++
++  assign x       = 32'(acc <<< left);     // 32-bit wrap, as TFLite
++  assign prodE   = x * mult;              // signed 32x32 -> 64
++  assign minminE = (x == 32'sh80000000) & (mult == 32'sh80000000);
++
++  // pipeline registers Execute -> Memory
++  logic signed [63:0] prodM;
++  logic               minminM, halfAwayM;
++  logic [4:0]         rightM;
++  logic [7:0]         zpM;
++  flopenrc #(64) prodReg(clk, reset, FlushM, ~StallM, prodE, prodM);
++  flopenrc #(1)  minminReg(clk, reset, FlushM, ~StallM, minminE, minminM);
++  flopenrc #(1)  awayReg(clk, reset, FlushM, ~StallM, halfAwayE, halfAwayM);
++  flopenrc #(5)  rightReg(clk, reset, FlushM, ~StallM, right, rightM);
++  flopenrc #(8)  zpReg(clk, reset, FlushM, ~StallM, zpE, zpM);
++
++  // ---------------- Memory stage ----------------
++  logic signed [63:0] nudge, n, v64, mask, rem, thr, t, tz;
++  logic signed [31:0] v;
++
++  // saturating rounding doubling high multiply: (prod + nudge) / 2^31, truncated toward zero
++  assign nudge = prodM[63] ? (64'sd1 - (64'sd1 <<< 30)) : (64'sd1 <<< 30);
++  assign n     = prodM + nudge;
++  assign v64   = n[63] ? ((n + ((64'sd1 <<< 31) - 64'sd1)) >>> 31) : (n >>> 31);
++  assign v     = minminM ? 32'sh7fffffff : v64[31:0];
++
++  // rounding right shift
++  assign mask = (64'sd1 <<< rightM) - 64'sd1;
++  assign rem  = 64'(v) & mask;
++  assign thr  = (mask >>> 1) + (v < 0 ? 64'sd1 : 64'sd0);
++  always_comb begin
++    if (rightM == 5'd0)  t = 64'(v);
++    else if (!halfAwayM) t = (64'(v) + (64'sd1 <<< (rightM - 5'd1))) >>> rightM;                 // half up
++    else                 t = (64'(v) >>> rightM) + ((rem > thr) ? 64'sd1 : 64'sd0);             // half away
++  end
++
++  // zero point and saturation to int8
++  assign tz = t + 64'($signed(zpM));
++  assign ResultM = (tz > 64'sd127) ? 64'sd127 : ((tz < -64'sd128) ? -64'sd128 : tz);
++endmodule
+diff --git a/src/wally/wallypipelinedcore.sv b/src/wally/wallypipelinedcore.sv
+index 3c85da8ae..e30cf3c86 100644
+--- a/src/wally/wallypipelinedcore.sv
++++ b/src/wally/wallypipelinedcore.sv
+@@ -71,6 +71,7 @@ module wallypipelinedcore import cvw::*; #(parameter cvw_t P) (
+   logic                          StoreStallD;
+   logic                          SquashSCW;
+   logic                          MDUActiveE;                      // Mul/Div instruction being executed
++  logic                          XReqE;                           // xrequant instruction being executed (course project extension)
+   logic                          ENVCFG_ADUE;                     // HPTW A/D Update enable
+   logic                          ENVCFG_PBMTE;                    // Page-based memory type enable
+   logic [3:0]                    ENVCFG_CBE;                      // Cache Block operation enables
+@@ -191,7 +192,7 @@ module wallypipelinedcore import cvw::*; #(parameter cvw_t P) (
+     .InstrD, .STATUS_FS, .ENVCFG_CBE, .IllegalIEUFPUInstrD, .IllegalBaseInstrD,
+     // Execute Stage interface
+     .PCE, .PCLinkE, .FWriteIntE, .FCvtIntE, .IEUAdrE, .IntDivE, .W64E,
+-    .Funct3E, .ForwardedSrcAE, .ForwardedSrcBE, .MDUActiveE, .CMOpM, .IFUPrefetchE, .LSUPrefetchM,
++    .Funct3E, .ForwardedSrcAE, .ForwardedSrcBE, .MDUActiveE, .XReqE, .CMOpM, .IFUPrefetchE, .LSUPrefetchM,
+     // Memory stage interface
+     .SquashSCW,  // from LSU
+     .MemRWE,     // read/write control goes to LSU
+@@ -311,7 +312,7 @@ module wallypipelinedcore import cvw::*; #(parameter cvw_t P) (
+   if (P.ZMMUL_SUPPORTED) begin : mdu
+     mdu #(P) mdu(.clk, .reset, .StallM, .StallW, .FlushE, .FlushM, .FlushW,
+       .ForwardedSrcAE, .ForwardedSrcBE,
+-      .Funct3E, .Funct3M, .IntDivE, .W64E, .MDUActiveE,
++      .Funct3E, .Funct3M, .IntDivE, .W64E, .MDUActiveE, .XReqE,
+       .MDUResultW, .DivBusyE);
+   end else begin // no M instructions supported
+     assign MDUResultW = '0;

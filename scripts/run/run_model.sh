@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generate, build and run the whole model (or an op range) on Spike for each kernel library,
 # then summarize the per-op instruction counts.
-# usage: scripts/run/run_model.sh [START:END] [CFG...]      (default 0:648 B0 B1 X1 X1MAC)
+# usage: scripts/run/run_model.sh [START:END] [CFG...]      (default 0:648 B0 B1 X1MAC X1 B2 X3)
 #   REF_VARIANT=flip|invert selects another test input (see gen_check.sh).
 # Output: results/model/<cfg>.log (raw Spike output), results/model/profile.md
 set -euo pipefail
@@ -11,7 +11,7 @@ source ~/aca-venv/bin/activate
 OPS="${1:-0:648}"
 shift || true
 CFGS=("$@")
-[ "${#CFGS[@]}" -eq 0 ] && CFGS=(B0 B1 X1 X1MAC)
+[ "${#CFGS[@]}" -eq 0 ] && CFGS=(B0 B1 X1MAC X1 B2 X3)
 
 VARIANT="${REF_VARIANT:-}"
 REF="build/ref${VARIANT:+_$VARIANT}"
@@ -31,7 +31,7 @@ mkdir -p "$RES"
 logs=()
 for cfg in "${CFGS[@]}"; do
     ext=()
-    case "$cfg" in X1*) ext=(--extension=xqmac8) ;; esac
+    case "$cfg" in X1*|B2|X3) ext=(--extension=xqmac8) ;; esac
     echo "== spike $cfg"
     set +e
     "$spike_bin" --isa=RV64IMC "${ext[@]}" "$OUT/$cfg/model.elf" > "$RES/$cfg.log" 2>&1

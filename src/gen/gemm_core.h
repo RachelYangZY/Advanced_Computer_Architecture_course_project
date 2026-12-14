@@ -13,6 +13,10 @@
 
 #include <stdint.h>
 
+#ifdef GEMM_LDPI
+#include "../kernels/ldpi.h"
+#endif
+
 #ifdef GEMM_XQMAC8
 /* xqmac8 rd, rs1, rs2: rd = dot product of eight int8 lanes (rd is write-only); callers add it
  * to their running sum. */
@@ -39,9 +43,21 @@ static void gemm_nt_rows(const int8_t *x0, const int8_t *x1, const int8_t *w, in
         const uint64_t *w2 = (const uint64_t *)((const int8_t *)w1 + ldw);
         const uint64_t *w3 = (const uint64_t *)((const int8_t *)w2 + ldw);
         int64_t s00 = 0, s01 = 0, s02 = 0, s03 = 0, s10 = 0, s11 = 0, s12 = 0, s13 = 0;
+#ifdef GEMM_LDPI
+        /* ldpi pre-increments: start each stream pointer one word early; every ldpi then advances its
+         * own pointer and loads the next word (no address add, no shared index). */
+#define WORD_BEFORE(p) ((const uint64_t *)((uintptr_t)(p) - 8))
+        const uint64_t *pa0 = WORD_BEFORE(a0), *pa1 = WORD_BEFORE(a1), *pw0 = WORD_BEFORE(w0),
+                       *pw1 = WORD_BEFORE(w1), *pw2 = WORD_BEFORE(w2), *pw3 = WORD_BEFORE(w3);
+#endif
         for (int32_t i = 0; i < kw; i++) {
+#ifdef GEMM_LDPI
+            uint64_t v0 = ldpi8(&pa0), v1 = ldpi8(&pa1);
+            uint64_t u0 = ldpi8(&pw0), u1 = ldpi8(&pw1), u2 = ldpi8(&pw2), u3 = ldpi8(&pw3);
+#else
             uint64_t v0 = a0[i], v1 = a1[i];
             uint64_t u0 = w0[i], u1 = w1[i], u2 = w2[i], u3 = w3[i];
+#endif
             s00 += xqmac8(v0, u0); s01 += xqmac8(v0, u1);
             s02 += xqmac8(v0, u2); s03 += xqmac8(v0, u3);
             s10 += xqmac8(v1, u0); s11 += xqmac8(v1, u1);

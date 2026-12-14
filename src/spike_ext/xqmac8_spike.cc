@@ -2,6 +2,8 @@
 #include "disasm.h"
 #include "extension.h"
 #include "processor.h"
+#include "mmu.h"
+#include "trap.h"
 
 #include <cstdint>
 
@@ -14,6 +16,10 @@ static constexpr uint32_t xrequant_match =
     (0x2bU << 25) | (0x1U << 12) | 0x0bU;
 static constexpr uint32_t xrequant_mask =
     (0x7fU << 25) | (0x7U << 12) | 0x7fU;
+
+// ldpi (custom-1, I-type, funct3 = 3): rs1 += sext(imm12); rd = mem64[rs1] (pre-increment). See docs/EXT_POSTINC.md.
+static constexpr uint32_t ldpi_match = (0x3U << 12) | 0x2bU;
+static constexpr uint32_t ldpi_mask = (0x7U << 12) | 0x7fU;
 
 struct xreg_arg_t : public arg_t {
     explicit xreg_arg_t(int which) : which(which) {}
@@ -28,9 +34,17 @@ struct xreg_arg_t : public arg_t {
     int which;
 };
 
+struct ldpi_arg_t : public arg_t {
+    std::string to_string(insn_t insn) const override
+    {
+        return std::to_string(insn.i_imm()) + "(" + xpr_name[insn.rs1()] + ")";
+    }
+};
+
 static xreg_arg_t x_rd(0);
 static xreg_arg_t x_rs1(1);
 static xreg_arg_t x_rs2(2);
+static ldpi_arg_t x_ldpi;
 
 static reg_t xqmac8_execute(processor_t* processor, insn_t insn, reg_t pc)
 {
@@ -107,6 +121,21 @@ static reg_t xrequant_execute(processor_t* processor, insn_t insn, reg_t pc)
     return pc + 4;
 }
 
+// The load happens first: if it traps (misaligned, access fault) rs1 is not modified.
+// rd == rs1 or rd == x0 is reserved and raises an illegal-instruction trap.
+static reg_t ldpi_execute(processor_t* processor, insn_t insn, reg_t pc)
+{
+    state_t* state = processor->get_state();
+    if (insn.rd() == 0 || insn.rd() == insn.rs1()) {
+        throw trap_illegal_instruction(insn.bits());
+    }
+    reg_t addr = state->XPR[insn.rs1()] + static_cast<reg_t>(insn.i_imm());
+    int64_t value = processor->get_mmu()->load<int64_t>(addr);
+    state->XPR.write(insn.rd(), static_cast<reg_t>(value));
+    state->XPR.write(insn.rs1(), addr);
+    return pc + 4;
+}
+
 struct xqmac8_extension_t : public extension_t {
     const char* name() const override { return "xqmac8"; }
 
@@ -118,7 +147,9 @@ struct xqmac8_extension_t : public extension_t {
              xqmac8_execute, xqmac8_execute},
             {xrequant_match, xrequant_mask, xrequant_execute, xrequant_execute,
              xrequant_execute, xrequant_execute, xrequant_execute,
-             xrequant_execute, xrequant_execute, xrequant_execute},
+             xrequant_execute,              xrequant_execute, xrequant_execute},
+            {ldpi_match, ldpi_mask, ldpi_execute, ldpi_execute, ldpi_execute,
+             ldpi_execute, ldpi_execute, ldpi_execute, ldpi_execute, ldpi_execute},
         };
     }
 
@@ -129,6 +160,7 @@ struct xqmac8_extension_t : public extension_t {
                               {&x_rd, &x_rs1, &x_rs2}),
             new disasm_insn_t("xrequant", xrequant_match, xrequant_mask,
                               {&x_rd, &x_rs1, &x_rs2}),
+            new disasm_insn_t("ldpi", ldpi_match, ldpi_mask, {&x_rd, &x_ldpi}),
         };
     }
 };
