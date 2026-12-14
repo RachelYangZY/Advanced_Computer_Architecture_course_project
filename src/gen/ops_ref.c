@@ -98,7 +98,7 @@ static void ew_run(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_
     }
 }
 
-void op_sqdiff_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out)
+WEAK void op_sqdiff_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out)
 {
     ew_run(p, a, b, out, sqdiff_one);
 }
@@ -375,17 +375,17 @@ void op_softmax_i8(const softmax_params_t *p, const int8_t *in, int8_t *out)
     }
 }
 
-void op_add_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out)
+WEAK void op_add_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out)
 {
     ew_run(p, a, b, out, add_one);
 }
 
-void op_sub_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out)
+WEAK void op_sub_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out)
 {
     ew_run(p, a, b, out, sub_one);
 }
 
-void op_mul_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out)
+WEAK void op_mul_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out)
 {
     ew_run(p, a, b, out, mul_one);
 }
