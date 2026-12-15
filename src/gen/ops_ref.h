@@ -122,4 +122,11 @@ void op_sub_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *o
 void op_mul_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out);
 void op_transpose_i8(const transpose_params_t *p, const int8_t *in, int8_t *out);
 
+/* Weak too, overridden by ops_ng_opt.c (B5); the *_ref names always reach the reference body. */
+void op_lut_i8_ref(const int8_t *lut256, const int8_t *in, int8_t *out, int32_t n);
+void op_mean_i8_ref(const mean_params_t *p, const int8_t *in, int8_t *out);
+void op_slice_i8_ref(const slice_params_t *p, const int8_t *in, int8_t *out);
+void op_softmax_i8_ref(const softmax_params_t *p, const int8_t *in, int8_t *out);
+void op_transpose_i8_ref(const transpose_params_t *p, const int8_t *in, int8_t *out);
+
 #endif

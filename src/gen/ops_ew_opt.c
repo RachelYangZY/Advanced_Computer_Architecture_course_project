@@ -9,11 +9,17 @@
  *   3. ADD / SUB / SQUARED_DIFFERENCE rescale each int8 input with a fixed function of that
  *      input, so the two input rescalings come from 256-entry tables built once per call.
  *      Only the output requantization remains per element (1 instead of 3).
+ *   4. -DUSE_XREQUANT (B5): the output requantization is one xrequant (mode 2, half-away, the
+ *      same as tfl_mul_qm + zero point + int8 saturation), and an operand that is broadcast along
+ *      the innermost axis (stride 0) is read once per row instead of once per element.
  */
 #include <stdint.h>
 
 #include "ops_ref.h"
 #include "tflite_math.h"
+#ifdef USE_XREQUANT
+#include "xinsn.h"
+#endif
 
 #define EW_LUT_MIN 512 /* below this many elements building the tables costs more than it saves */
 
@@ -34,6 +40,60 @@ static inline int32_t combine(int kind, int32_t sa, int32_t sb)
     return d * d;
 }
 
+#ifdef USE_XREQUANT
+/* One innermost row with xrequant output. full = activation range is the whole int8 range, so the
+ * saturation inside xrequant is the only clamp needed. */
+static inline __attribute__((always_inline))
+void ew_row_xrq(int kind, int use_lut, const int8_t *pa, const int8_t *pb, int8_t *po, int32_t inner,
+                int64_t sai, int64_t sbi, int32_t zp_a, int32_t zp_b, uint64_t rq, int full,
+                int32_t amin, int32_t amax, const ew_params_t *p, int lsh, int la, int ra, int lb, int rb)
+{
+    if (kind == K_MUL) {
+        if (sbi == 0) {
+            const int32_t bv = (int32_t)*pb - zp_b;
+            for (int32_t j = 0; j < inner; j++) {
+                int32_t r = xrq(((int32_t)*pa - zp_a) * bv, rq);
+                po[j] = full ? (int8_t)r : tfl_clamp_i8(r, amin, amax);
+                pa += sai;
+            }
+        } else {
+            for (int32_t j = 0; j < inner; j++) {
+                int32_t r = xrq(((int32_t)*pa - zp_a) * ((int32_t)*pb - zp_b), rq);
+                po[j] = full ? (int8_t)r : tfl_clamp_i8(r, amin, amax);
+                pa += sai;
+                pb += sbi;
+            }
+        }
+    } else if (use_lut) {
+        const int32_t *ta = lut_a + 128, *tb = lut_b + 128;
+        if (sbi == 0) {
+            const int32_t sb = tb[*pb];
+            for (int32_t j = 0; j < inner; j++) {
+                int32_t r = xrq(combine(kind, ta[*pa], sb), rq);
+                po[j] = full ? (int8_t)r : tfl_clamp_i8(r, amin, amax);
+                pa += sai;
+            }
+        } else {
+            for (int32_t j = 0; j < inner; j++) {
+                int32_t r = xrq(combine(kind, ta[*pa], tb[*pb]), rq);
+                po[j] = full ? (int8_t)r : tfl_clamp_i8(r, amin, amax);
+                pa += sai;
+                pb += sbi;
+            }
+        }
+    } else {
+        for (int32_t j = 0; j < inner; j++) {
+            int32_t sa = qm(((int32_t)*pa - zp_a) * (1 << lsh), p->mult_a, la, ra);
+            int32_t sb = qm(((int32_t)*pb - zp_b) * (1 << lsh), p->mult_b, lb, rb);
+            int32_t r = xrq(combine(kind, sa, sb), rq);
+            po[j] = full ? (int8_t)r : tfl_clamp_i8(r, amin, amax);
+            pa += sai;
+            pb += sbi;
+        }
+    }
+}
+#endif
+
 static inline __attribute__((always_inline))
 void ew_fast(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out, int kind)
 {
@@ -53,6 +113,12 @@ void ew_fast(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out
     const int32_t zp_a = p->zp_a, zp_b = p->zp_b, zp_out = p->zp_out;
     const int32_t amin = p->act_min, amax = p->act_max;
     const int use_lut = kind != K_MUL && total >= EW_LUT_MIN;
+#ifdef USE_XREQUANT
+    const uint64_t rq = kind == K_MUL ? xrq_pack(p->mult, p->shift, zp_out, 2)
+                                      : xrq_pack(p->mult_out, p->shift_out, zp_out, 2);
+    const int full = amin <= -128 && amax >= 127;
+    (void)lo; (void)ro; (void)lm; (void)rm;
+#endif
 
     if (use_lut) {
         for (int32_t v = -128; v < 128; v++) {
@@ -66,6 +132,13 @@ void ew_fast(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out
     for (int32_t n = 0; n < total; n += inner) {
         const int8_t *pa = a + oa, *pb = b + ob;
         int8_t *po = out + n;
+#ifdef USE_XREQUANT
+        if (full) {
+            ew_row_xrq(kind, use_lut, pa, pb, po, inner, sai, sbi, zp_a, zp_b, rq, 1, amin, amax, p, lsh, la, ra, lb, rb);
+        } else {
+            ew_row_xrq(kind, use_lut, pa, pb, po, inner, sai, sbi, zp_a, zp_b, rq, 0, amin, amax, p, lsh, la, ra, lb, rb);
+        }
+#else
         if (kind == K_MUL) {
             for (int32_t j = 0; j < inner; j++) {
                 int32_t prod = ((int32_t)*pa - zp_a) * ((int32_t)*pb - zp_b);
@@ -90,6 +163,7 @@ void ew_fast(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out
                 pb += sbi;
             }
         }
+#endif
         for (int d = rank - 2; d >= 0; d--) {
             idx[d]++;
             oa += p->stride_a[d];

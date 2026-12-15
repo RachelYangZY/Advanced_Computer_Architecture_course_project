@@ -57,7 +57,7 @@ static void htif_write(const char *buf, size_t len)
 }
 #endif
 
-static char line[160];
+static char line[320];
 static int line_len;
 
 static void put_s(const char *s)
@@ -112,8 +112,21 @@ static int argmax(const int8_t *v, int n)
     return best;
 }
 
+#ifdef MODEL_HPM
+/* mhpmcounterN counts event N only while mhpmeventN != 0 (csrc.sv) */
+#define HPM_ON(n) __asm__ volatile("csrw mhpmevent" #n ", %0" : : "r"(1))
+static void hpm_enable(void)
+{
+    HPM_ON(6); HPM_ON(11); HPM_ON(12); HPM_ON(13); HPM_ON(14); HPM_ON(15); HPM_ON(17); HPM_ON(18); HPM_ON(25);
+    __asm__ volatile("csrw mcountinhibit, zero");
+}
+#endif
+
 int main(void)
 {
+#ifdef MODEL_HPM
+    hpm_enable();
+#endif
     int8_t *arena = model_arena();
     for (int i = 0; i < model_io_count; i++) {
         const model_io_t *t = &model_io[i];
@@ -133,6 +146,15 @@ int main(void)
         put_u(model_prof_instret[i + 1] - model_prof_instret[i]);
         put_s(" cycles=");
         put_u(model_prof_cycle[i + 1] - model_prof_cycle[i]);
+#ifdef MODEL_HPM
+        static const char *const hpm_names[MODEL_HPM_N] = MODEL_HPM_NAMES;
+        for (int k = 0; k < MODEL_HPM_N; k++) {
+            put_s(" ");
+            put_s(hpm_names[k]);
+            put_s("=");
+            put_u(model_prof_hpm[i + 1][k] - model_prof_hpm[i][k]);
+        }
+#endif
         flush_line();
     }
     put_s("TOTAL instret=");

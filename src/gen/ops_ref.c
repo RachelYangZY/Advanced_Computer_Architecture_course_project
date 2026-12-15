@@ -3,6 +3,8 @@
 #include "tflite_math.h"
 
 #define WEAK __attribute__((weak))
+/* name##_ref stays bound to the reference body when an optimized library overrides the weak name */
+#define REF_ALIAS(name, ...) void name##_ref(__VA_ARGS__) __attribute__((alias(#name)))
 
 WEAK void op_fc_i8(const fc_params_t *p, const int8_t *in, int8_t *out) { op_fc_i8_ref(p, in, out); }
 WEAK void op_bmm_i8(const bmm_params_t *p, const int8_t *a, const int8_t *b, int8_t *out) { op_bmm_i8_ref(p, a, b, out); }
@@ -26,12 +28,13 @@ void op_fc_i8_ref(const fc_params_t *p, const int8_t *in, int8_t *out)
     }
 }
 
-void op_lut_i8(const int8_t *lut256, const int8_t *in, int8_t *out, int32_t n)
+WEAK void op_lut_i8(const int8_t *lut256, const int8_t *in, int8_t *out, int32_t n)
 {
     for (int32_t i = 0; i < n; i++) {
         out[i] = lut256[(int32_t)in[i] + 128];
     }
 }
+REF_ALIAS(op_lut_i8, const int8_t *lut256, const int8_t *in, int8_t *out, int32_t n);
 
 typedef int8_t (*ew_fn)(const ew_params_t *p, int8_t a, int8_t b);
 
@@ -103,7 +106,7 @@ WEAK void op_sqdiff_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, i
     ew_run(p, a, b, out, sqdiff_one);
 }
 
-void op_mean_i8(const mean_params_t *p, const int8_t *in, int8_t *out)
+WEAK void op_mean_i8(const mean_params_t *p, const int8_t *in, int8_t *out)
 {
     static int32_t acc[MEAN_MAX_OUT];
     int32_t ostride[EW_MAX_RANK];
@@ -149,8 +152,9 @@ void op_mean_i8(const mean_params_t *p, const int8_t *in, int8_t *out)
         out[i] = tfl_clamp_i8(v + p->zp_out, -128, 127);
     }
 }
+REF_ALIAS(op_mean_i8, const mean_params_t *p, const int8_t *in, int8_t *out);
 
-void op_slice_i8(const slice_params_t *p, const int8_t *in, int8_t *out)
+WEAK void op_slice_i8(const slice_params_t *p, const int8_t *in, int8_t *out)
 {
     int32_t in_stride[EW_MAX_RANK];
     int64_t acc = 1;
@@ -178,6 +182,7 @@ void op_slice_i8(const slice_params_t *p, const int8_t *in, int8_t *out)
         }
     }
 }
+REF_ALIAS(op_slice_i8, const slice_params_t *p, const int8_t *in, int8_t *out);
 
 void op_bmm_i8_ref(const bmm_params_t *p, const int8_t *a, const int8_t *b, int8_t *out)
 {
@@ -310,7 +315,7 @@ void op_softmax_i8_slow(const softmax_params_t *p, const int8_t *in, int8_t *out
  *    p = 0.5 - 2^-25 a float32 add gives 1.0 (quantized 1) but TFLite returns 0; measured on 6
  *    validation images, the exact form has 0 mismatches and the float32 add 6.
  */
-void op_softmax_i8(const softmax_params_t *p, const int8_t *in, int8_t *out)
+WEAK void op_softmax_i8(const softmax_params_t *p, const int8_t *in, int8_t *out)
 {
     const sf_t scale = sf_from_bits(p->out_scale_bits);
     for (int32_t r = 0; r < p->rows; r++) {
@@ -374,6 +379,7 @@ void op_softmax_i8(const softmax_params_t *p, const int8_t *in, int8_t *out)
         }
     }
 }
+REF_ALIAS(op_softmax_i8, const softmax_params_t *p, const int8_t *in, int8_t *out);
 
 WEAK void op_add_i8(const ew_params_t *p, const int8_t *a, const int8_t *b, int8_t *out)
 {
@@ -444,7 +450,7 @@ void op_requant_i8(const int8_t *in, int8_t *out, int32_t n, int32_t zp_in, int3
     }
 }
 
-void op_transpose_i8(const transpose_params_t *p, const int8_t *in, int8_t *out)
+WEAK void op_transpose_i8(const transpose_params_t *p, const int8_t *in, int8_t *out)
 {
     int32_t total = 1;
     for (int d = 0; d < p->rank; d++) {
@@ -465,3 +471,4 @@ void op_transpose_i8(const transpose_params_t *p, const int8_t *in, int8_t *out)
         }
     }
 }
+REF_ALIAS(op_transpose_i8, const transpose_params_t *p, const int8_t *in, int8_t *out);

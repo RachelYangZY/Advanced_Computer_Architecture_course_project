@@ -7,11 +7,16 @@
 #   ws.sh sh '<command>'                       run a tcsh command in ~/cvw
 #   ws.sh push <local files...>                copy to ~/cvw/examples/C/imc/ on ws24
 #   ws.sh checkout <branch>                    git fetch + checkout in ~/cvw (ws24 never commits)
-#   ws.sh compile <config> <wkdir-name>        run_vcs compile into $WALLY/sim/vcs/wkdir/<wkdir-name> (foreground)
+#   ws.sh compile <config> <wkdir-name> [--fast]
+#                                              run_vcs compile into $WALLY/sim/vcs/wkdir/<wkdir-name> (foreground);
+#                                              --fast: no debug info, +rad (whole-model runs)
 #   ws.sh run <config> <wkdir-name> <prog> [tag]
 #                                              background run_vcs run of examples/C/imc/<prog>;
 #                                              program output (HTIF putchar) and simulator log -> ~/runs/<tag>.log
+#   ws.sh speed <wkdir-name> <prog> <n>        foreground run stopped after n instructions (simulator speed:
+#                                              simulated time / 10 = cycles, against the reported CPU time)
 #   ws.sh status                               background runs and the tail of their logs
+#   ws.sh progress                             per run: PROF lines printed so far, TOTAL and RESULT once done
 #   ws.sh fetch <tag> [local dir]              copy ~/runs/<tag>.* back (default results/rtl/runs)
 #   ws.sh synth <config> <MHz> [tag]           background DC synthesis of wallypipelinedcore (MAXOPT=1)
 set -euo pipefail
@@ -25,15 +30,19 @@ case "$cmd" in
   sh)       q "cd ~/cvw; $*" ;;
   push)     scp "$@" $H:cvw/examples/C/imc/ 2>&1 | grep -v xhost || true ;;
   checkout) q "cd ~/cvw; git fetch -q origin && git checkout -q $1 && git pull -q --ff-only origin $1; git log --oneline -1" ;;
-  compile)  q "cd ~/cvw; python3 \$WALLY/sim/vcs/run_vcs compile $1 none --wkdir \$WALLY/sim/vcs/wkdir/$2 |& tail -3" ;;
+  compile)  q "cd ~/cvw; python3 \$WALLY/sim/vcs/run_vcs compile $1 none --wkdir \$WALLY/sim/vcs/wkdir/$2 ${*:3} |& tail -3" ;;
   run)
     cfg=$1; wk=$2; prog=$3; tag=${4:-$3}
     q "cd ~/cvw; date > ~/runs/$tag.start; rm -f ~/runs/$tag.end; \
       (nohup python3 \$WALLY/sim/vcs/run_vcs run $cfg $prog --wkdir \$WALLY/sim/vcs/wkdir/$wk \
        --args +ElfFile=\$WALLY/examples/C/imc/$prog > ~/runs/$tag.log < /dev/null; date > ~/runs/$tag.end) >& /dev/null &"
     echo "started $tag on $H" ;;
+  speed)    q "cd \$WALLY/sim/vcs/wkdir/$1; ./sim_out +TEST=speed +ElfFile=\$WALLY/examples/C/imc/$2 +INSTR_LIMIT=$3 -no_save |& tail -3" ;;
   status)   q 'cd ~/runs; foreach f (*.log)
 echo "== $f"; if ( -e $f:r.end ) echo "   started `cat $f:r.start` finished `cat $f:r.end`"; tail -n 2 $f
+end' ;;
+  progress) q 'cd ~/runs; foreach f (*.log)
+echo "$f:r -- `grep -c ^PROF $f` ops done `grep -h ^TOTAL $f` `grep -h ^RESULT $f`"
 end' ;;
   fetch)    d=${2:-results/rtl/runs}; mkdir -p "$d"; scp "$H:runs/$1.*" "$d/" 2>&1 | grep -v xhost || true ;;
   synth)

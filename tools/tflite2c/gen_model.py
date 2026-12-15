@@ -684,10 +684,22 @@ class Generator:
             "static const uint64_t hb_ins_ = 0, hb_cyc_ = 0;",
             "#define MODEL_BEAT(i, ins_, cyc_) ((void)0)",
             "#endif",
+            "#ifdef MODEL_HPM",
+            "/* CV-Wally event counters at every mark (config rv64imc_mem; events in csrc.sv), see MODEL_HPM_EVENTS */",
+            f"uint64_t model_prof_hpm[{len(self.ops) + 1}][MODEL_HPM_N];",
+            "#define MODEL_HPM_READ(i) do { uint64_t *h_ = model_prof_hpm[i]; __asm__ volatile("
+            "\"csrr %0, mhpmcounter6\\n\\tcsrr %1, mhpmcounter11\\n\\tcsrr %2, mhpmcounter12\\n\\t"
+            "csrr %3, mhpmcounter13\\n\\tcsrr %4, mhpmcounter14\\n\\tcsrr %5, mhpmcounter15\\n\\t"
+            "csrr %6, mhpmcounter17\\n\\tcsrr %7, mhpmcounter18\\n\\tcsrr %8, mhpmcounter25\" "
+            ": \"=r\"(h_[0]), \"=r\"(h_[1]), \"=r\"(h_[2]), \"=r\"(h_[3]), \"=r\"(h_[4]), \"=r\"(h_[5]), "
+            "\"=r\"(h_[6]), \"=r\"(h_[7]), \"=r\"(h_[8])); } while (0)",
+            "#else",
+            "#define MODEL_HPM_READ(i) ((void)0)",
+            "#endif",
             "#define MODEL_PROF_MARK(i) do { uint64_t ins_, cyc_; "
             "__asm__ volatile(\"csrr %0, minstret\\n\\tcsrr %1, mcycle\" : \"=r\"(ins_), \"=r\"(cyc_)); "
             "model_prof_instret[i] = ins_ - hb_ins_; model_prof_cycle[i] = cyc_ - hb_cyc_; "
-            "MODEL_BEAT(i, ins_, cyc_); } while (0)",
+            "MODEL_HPM_READ(i); MODEL_BEAT(i, ins_, cyc_); } while (0)",
             "#else",
             "#define MODEL_PROF_MARK(i) ((void)0)",
             "#endif",
@@ -725,6 +737,12 @@ class Generator:
             "extern const model_op_t model_ops[];\nextern const int model_op_count;\n"
             "/* with -DMODEL_PROF: counter values before op 0 and after each op (index i+1) */\n"
             "extern uint64_t model_prof_instret[], model_prof_cycle[];\n"
+            "/* with -DMODEL_HPM: these CV-Wally hpm counters too (mispredict, load-use stall, store stall,\n"
+            "   D$ access, D$ miss, D$ stall cycles, I$ miss, I$ stall cycles, mul/xrequant use stall) */\n"
+            "#define MODEL_HPM_N 9\n"
+            "#define MODEL_HPM_EVENTS {6, 11, 12, 13, 14, 15, 17, 18, 25}\n"
+            "#define MODEL_HPM_NAMES {\"bpw\", \"lds\", \"sts\", \"dca\", \"dcm\", \"dcs\", \"icm\", \"ics\", \"mds\"}\n"
+            "extern uint64_t model_prof_hpm[][MODEL_HPM_N];\n"
             "int8_t *model_arena(void);\nvoid model_run(void);\n#endif\n",
             encoding="utf-8", newline="\n")
         (outdir / "harness.c").write_text(HARNESS, encoding="utf-8", newline="\n")

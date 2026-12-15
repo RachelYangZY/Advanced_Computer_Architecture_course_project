@@ -1,0 +1,19 @@
+PROF op=632 kind=MEAN macs=0 instret=955173 cycles=955173
+PROF op=633 kind=RESHAPE macs=0 instret=4 cycles=4
+PROF op=634 kind=SQUARED_DIFFERENCE macs=0 instret=1531667 cycles=1531667
+PROF op=635 kind=MEAN macs=0 instret=954973 cycles=954973
+PROF op=636 kind=ADD macs=0 instret=15548 cycles=15548
+PROF op=637 kind=RSQRT macs=0 instret=1394 cycles=1394
+PROF op=638 kind=MUL macs=0 instret=6815 cycles=6815
+PROF op=639 kind=SUB macs=0 instret=15745 cycles=15745
+PROF op=640 kind=RESHAPE macs=0 instret=4 cycles=4
+PROF op=641 kind=MUL macs=0 instret=1273941 cycles=1273941
+PROF op=642 kind=RESHAPE macs=0 instret=4 cycles=4
+PROF op=643 kind=ADD macs=0 instret=1512071 cycles=1512071
+PROF op=644 kind=MUL macs=0 instret=1273432 cycles=1273432
+PROF op=645 kind=ADD macs=0 instret=1511718 cycles=1511718
+PROF op=646 kind=SLICE macs=0 instret=4729 cycles=4729
+PROF op=647 kind=FULLY_CONNECTED macs=192000 instret=230936 cycles=230936
+TOTAL instret=9288154 cycles=9288154
+CHECK t776 n=1000 mismatches=0 max_diff=0 top1=960 golden_top1=960
+RESULT PASS
