@@ -70,6 +70,27 @@ int main(void)
         if (y1 != exp || y2 != exp || y3 != exp || y4 != exp) ptr_fail++;
     }
 
+    // 3b. (X4 forwarding) the updated pointer as the second operand, in both operands, and together with the loaded value
+    for (int i = 0; i < 200; i++) {
+        int k = 10 + (int)(rnd() % 100);
+        const uint64_t *p0 = &buf[k];
+        const uint64_t *p;
+        uint64_t v, y1, y2, y3, y4, y5, c = rnd();
+        uint64_t np = (uint64_t)&buf[k + 1];
+        p = p0;
+        __asm__ volatile(".insn i 0x2b, 3, %0, 8(%1)\n add %2, %3, %1\n" : "=&r"(v), "+r"(p), "=&r"(y1) : "r"(c) : "memory");
+        p = p0;
+        __asm__ volatile(".insn i 0x2b, 3, %0, 8(%1)\n nop\n add %2, %3, %1\n" : "=&r"(v), "+r"(p), "=&r"(y2) : "r"(c) : "memory");
+        p = p0;
+        __asm__ volatile(".insn i 0x2b, 3, %0, 8(%1)\n add %2, %1, %1\n" : "=&r"(v), "+r"(p), "=&r"(y3) : : "memory");
+        p = p0;
+        __asm__ volatile(".insn i 0x2b, 3, %0, 8(%1)\n nop\n add %2, %0, %1\n" : "=&r"(v), "+r"(p), "=&r"(y4) : : "memory");
+        p = p0;
+        // chain: the same pointer updated twice in a row, then used
+        __asm__ volatile(".insn i 0x2b, 3, %0, 8(%1)\n .insn i 0x2b, 3, %0, 8(%1)\n mv %2, %1\n" : "=&r"(v), "+r"(p), "=&r"(y5) : : "memory");
+        if (y1 != c + np || y2 != c + np || y3 != 2 * np || y4 != buf[k + 1] + np || y5 != np + 8) ptr_fail++;
+    }
+
     // 4. the loaded value is used by the next instruction
     for (int i = 0; i < 200; i++) {
         int k = 10 + (int)(rnd() % 100);

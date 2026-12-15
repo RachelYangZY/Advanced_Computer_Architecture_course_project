@@ -22,6 +22,15 @@ after an earlier chat was lost. Statements marked (unchecked) were not verified.
 3. `scp -o ProxyJump=ee645519@bigbird.ee.nthu.edu.tw:11922 <files> ee645519@ws24:~/cvw/examples/C/{hello|imc}/`.
 4. On ws24, in `~/cvw`: `python3 sim/vcs/run_vcs compile <config> <name>` once, then `run_vcs run <config> <name> ...` (see the EDA tutorial, section 2).
    Config is `rv64imc` or `rv64gc`.
+   **Exact commands that work (used for Stage 4)**: compile into a per-stage work dir, then run with an explicit ELF.
+   The program output goes to the UART log file, not the terminal. `run_vcs run <config> <name>` without `--args` fails with "No ELF files to run".
+   ```
+   export WALLY=~/cvw
+   python3 $WALLY/sim/vcs/run_vcs compile rv64imc stage4_tile_b1 --wkdir $WALLY/sim/vcs/wkdir/rv64imc_stage4
+   $WALLY/sim/vcs/run_vcs run rv64imc stage4_tile_b1 --wkdir $WALLY/sim/vcs/wkdir/rv64imc_stage4 --args "+ElfFile=$WALLY/examples/C/imc/stage4_tile_b1 +UART_LOG=1 +UART_LOG_FILE=$WALLY/examples/C/imc/uart_b1.log"
+   cat $WALLY/examples/C/imc/uart_b1.log
+   ```
+   Use a new `--wkdir` per RTL branch (the compile bakes in the RTL), for example `rv64imc_stage8`.
 5. Unit testbenches: copy `*_tb.sv` and `*_vectors.hex` to `~/xq_tb` and, in that folder on ws24, run for example (xrequant):
    `vcs -sverilog -full64 ~/cvw/src/generic/flop/flopenrc.sv ~/cvw/src/mdu/xrequant.sv xrequant_tb.sv -o simv_rq`
    then `./simv_rq +VEC=xrequant_vectors.hex`. The xqmac8 one is analogous (its source is `src/ieu/xqmac8.sv`; exact file list (unchecked)).

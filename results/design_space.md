@@ -11,6 +11,7 @@ One chain. A software change is B#, a hardware change is X#; the number is the c
 | X1 | hardware | B1 + xqmac8 + xrequant | 1,696 | done |
 | B2 | software | X1 + elementwise fast path (S2) | 1,293 | done |
 | X3 | hardware | B2 + ldpi pointer-update load (pre-increment) in the GEMM loop (H3) | 1,159 | Spike done; RTL written, to be simulated on ws24 |
+| X4 | hardware | X3 + forwarding of the ldpi pointer (removes the 2-cycle pointer stall found in X3 RTL: 601 cycles for 200 chained ldpi) | 1,159 (unchanged, GEMM loop does not chain) | RTL written (`x4-ldpi-fwd`), to be simulated on ws24 |
 | B4 | software | X3 + next software fix (to be chosen after re-profiling) | - | planned |
 | X5 | hardware | accumulating xqmac8 | - | planned |
 | X6 | hardware | hardware loops | - | planned |
