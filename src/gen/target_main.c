@@ -30,6 +30,18 @@ void *memset(void *dst, int v, size_t n)
     return dst;
 }
 
+#ifdef WALLY_OUT
+/* CV-Wally testbench: a 32-bit `sd` to tohost with bits 63:48 = 0x0101 prints bits 7:0 (testbench.sv
+ * HtifPutchar). Nobody clears tohost there, so do not wait. */
+static void htif_write(const char *buf, size_t len)
+{
+    for (size_t i = 0; i < len; i++) {
+        uint64_t w = (0x0101ull << 48) | (uint8_t)buf[i];
+        __asm__ volatile(".option push\n .option norvc\n sd %0, 0(%1)\n .option pop"
+                         : : "r"(w), "r"(&tohost) : "memory");
+    }
+}
+#else
 static void htif_write(const char *buf, size_t len)
 {
     static volatile uint64_t magic[8] __attribute__((aligned(64)));
@@ -43,6 +55,7 @@ static void htif_write(const char *buf, size_t len)
     }
     fromhost = 0;
 }
+#endif
 
 static char line[160];
 static int line_len;
@@ -78,6 +91,17 @@ static void flush_line(void)
     htif_write(line, (size_t)line_len);
     line_len = 0;
 }
+
+#ifdef MODEL_HEARTBEAT
+void model_heartbeat(int op, uint64_t cycle)
+{
+    put_s("HB op=");
+    put_i(op);
+    put_s(" mcycle=");
+    put_u(cycle);
+    flush_line();
+}
+#endif
 
 static int argmax(const int8_t *v, int n)
 {
@@ -147,7 +171,8 @@ int main(void)
     put_s(failed ? "RESULT FAIL" : "RESULT PASS");
     flush_line();
 
-    tohost = failed ? 3 : 1;
+    uint64_t code = failed ? 3 : 1;
+    __asm__ volatile(".option push\n .option norvc\n sd %0, 0(%1)\n .option pop" : : "r"(code), "r"(&tohost) : "memory");
     for (;;) {
     }
 }

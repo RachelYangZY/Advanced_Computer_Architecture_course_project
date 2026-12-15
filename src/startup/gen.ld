@@ -25,10 +25,13 @@ SECTIONS
     }
 
     .bss : {
+        . = ALIGN(8);
+        __bss_start = .;
         *(.bss*)
         *(.sbss*)
         *(COMMON)
         . = ALIGN(16);
+        __bss_end = .;
         . += 65536;
         __stack_top = .;
     }

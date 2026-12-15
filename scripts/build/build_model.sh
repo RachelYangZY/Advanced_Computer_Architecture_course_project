@@ -6,9 +6,10 @@
 #   B1    + optimized scalar FC/BMM/CONV (src/gen/ops_opt.c)
 #   X1    B1 + xqmac8 dot products and xrequant requantization (X1MAC: xqmac8 only, exact software requantization)
 #   B2    X1 + software elementwise fast path (src/gen/ops_ew_opt.c); same hardware as X1
-#   X3    B2 + ldpi post-increment loads in the GEMM loop (docs/EXT_POSTINC.md)
+#   X3    B2 + ldpi pointer-update loads in the GEMM loop (docs/EXT_POSTINC.md); also the software for X4
 #   B1EW  B1 + the elementwise fast path (side measurement: best software-only baseline, not part of the chain)
-# OPT (default -O2) sets the optimization level for every configuration.
+# OPT (default -O2) sets the optimization level for every configuration; EXTRA_CFLAGS is added to every compile
+# (-DWALLY_OUT: print through the CV-Wally testbench HTIF putchar instead of Spike syscalls).
 set -eu
 
 gen_dir="$(realpath "${1:?usage: build_model.sh <gen_dir> <out_dir> <cfg>...}")"
@@ -22,7 +23,7 @@ out_dir="$(realpath "$out_dir")"
 cc() {
     riscv64-unknown-elf-gcc -march=rv64imc_zicsr -mabi=lp64 -mcmodel=medany \
         -ffreestanding -nostdlib -nostartfiles -fno-tree-loop-distribute-patterns \
-        "$opt" -Wall -Wextra -Werror -I"$project_root/src/gen" -I"$gen_dir" "$@"
+        "$opt" ${EXTRA_CFLAGS:-} -Wall -Wextra -Werror -I"$project_root/src/gen" -I"$gen_dir" "$@"
 }
 
 # Configuration-independent objects: weights (~6 MB of constants), model, embedded I/O, driver.

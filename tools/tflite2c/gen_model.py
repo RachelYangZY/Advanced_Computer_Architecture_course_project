@@ -672,9 +672,22 @@ class Generator:
         prof = [
             "#ifdef MODEL_PROF",
             f"uint64_t model_prof_instret[{len(self.ops) + 1}], model_prof_cycle[{len(self.ops) + 1}];",
+            "#ifdef MODEL_HEARTBEAT",
+            "/* progress line every MODEL_HEARTBEAT ops (long RTL runs); its own cost is removed from the marks */",
+            "void model_heartbeat(int op, uint64_t cycle);",
+            "static uint64_t hb_ins_, hb_cyc_;",
+            "#define MODEL_BEAT(i, ins_, cyc_) do { if ((i) % MODEL_HEARTBEAT == 0) { uint64_t i2_, c2_; "
+            "model_heartbeat((i), (cyc_)); "
+            "__asm__ volatile(\"csrr %0, minstret\\n\\tcsrr %1, mcycle\" : \"=r\"(i2_), \"=r\"(c2_)); "
+            "hb_ins_ += i2_ - (ins_); hb_cyc_ += c2_ - (cyc_); } } while (0)",
+            "#else",
+            "static const uint64_t hb_ins_ = 0, hb_cyc_ = 0;",
+            "#define MODEL_BEAT(i, ins_, cyc_) ((void)0)",
+            "#endif",
             "#define MODEL_PROF_MARK(i) do { uint64_t ins_, cyc_; "
             "__asm__ volatile(\"csrr %0, minstret\\n\\tcsrr %1, mcycle\" : \"=r\"(ins_), \"=r\"(cyc_)); "
-            "model_prof_instret[i] = ins_; model_prof_cycle[i] = cyc_; } while (0)",
+            "model_prof_instret[i] = ins_ - hb_ins_; model_prof_cycle[i] = cyc_ - hb_cyc_; "
+            "MODEL_BEAT(i, ins_, cyc_); } while (0)",
             "#else",
             "#define MODEL_PROF_MARK(i) ((void)0)",
             "#endif",
