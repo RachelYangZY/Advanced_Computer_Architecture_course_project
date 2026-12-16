@@ -107,4 +107,44 @@ static void gemm_nt_rows(const int8_t *x0, const int8_t *x1, const int8_t *w, in
 #endif
 }
 
+#ifdef GEMM_XACC
+/*
+ * X7 (docs/EXT_XACC.md): sixteen 32-bit accumulators inside the xqmac unit.
+ *   xqmacc a, rs1, rs2: acc[a] += dot product of eight int8 lanes (no register is written)
+ *   xqmrd  rd, a:       rd = acc[a]; acc[a] = 0
+ * The accumulators are not general registers, so a 4-row x 4-channel tile fits: 8 ldpi + 16 xqmacc per
+ * 128 MACs (the 2 x 4 xqmac8 loop needs 6 loads + 8 xqmac8 + 8 adds per 64 MACs).
+ */
+#define XQMACC(a, x, y) __asm__ volatile(".insn r 0x0b, 2, 0x2b, x" #a ", %0, %1" : : "r"(x), "r"(y))
+#define XQMRD(a) ({ int64_t v_; __asm__ volatile(".insn r 0x0b, 3, 0x2b, %0, x" #a ", x0" : "=r"(v_)); (int32_t)v_; })
+#define XACC_WORD_BEFORE(p) ((const uint64_t *)((uintptr_t)(p) - 8))
+
+/* acc[r][c] = x_r . w_c for r < 4, c < n (n % 4 == 0, k % 8 == 0, 8-byte aligned rows ldw bytes apart) */
+static void gemm_nt_4rows(const int8_t *const x[4], const int8_t *w, int32_t ldw, int32_t n, int32_t k,
+                          int32_t *const acc[4])
+{
+    const int32_t kw = k / 8;
+    for (int32_t c = 0; c < n; c += 4) {
+        const int8_t *w0 = w + (int64_t)c * ldw;
+        const uint64_t *pa0 = XACC_WORD_BEFORE(x[0]), *pa1 = XACC_WORD_BEFORE(x[1]),
+                       *pa2 = XACC_WORD_BEFORE(x[2]), *pa3 = XACC_WORD_BEFORE(x[3]),
+                       *pw0 = XACC_WORD_BEFORE(w0), *pw1 = XACC_WORD_BEFORE(w0 + ldw),
+                       *pw2 = XACC_WORD_BEFORE(w0 + 2 * ldw), *pw3 = XACC_WORD_BEFORE(w0 + 3 * ldw);
+        for (int32_t i = 0; i < kw; i++) {
+            uint64_t v0 = ldpi8(&pa0), v1 = ldpi8(&pa1), v2 = ldpi8(&pa2), v3 = ldpi8(&pa3);
+            uint64_t u0 = ldpi8(&pw0), u1 = ldpi8(&pw1), u2 = ldpi8(&pw2), u3 = ldpi8(&pw3);
+            XQMACC(0, v0, u0); XQMACC(1, v0, u1); XQMACC(2, v0, u2); XQMACC(3, v0, u3);
+            XQMACC(4, v1, u0); XQMACC(5, v1, u1); XQMACC(6, v1, u2); XQMACC(7, v1, u3);
+            XQMACC(8, v2, u0); XQMACC(9, v2, u1); XQMACC(10, v2, u2); XQMACC(11, v2, u3);
+            XQMACC(12, v3, u0); XQMACC(13, v3, u1); XQMACC(14, v3, u2); XQMACC(15, v3, u3);
+        }
+        int32_t *a0 = acc[0] + c, *a1 = acc[1] + c, *a2 = acc[2] + c, *a3 = acc[3] + c;
+        a0[0] = XQMRD(0); a0[1] = XQMRD(1); a0[2] = XQMRD(2); a0[3] = XQMRD(3);
+        a1[0] = XQMRD(4); a1[1] = XQMRD(5); a1[2] = XQMRD(6); a1[3] = XQMRD(7);
+        a2[0] = XQMRD(8); a2[1] = XQMRD(9); a2[2] = XQMRD(10); a2[3] = XQMRD(11);
+        a3[0] = XQMRD(12); a3[1] = XQMRD(13); a3[2] = XQMRD(14); a3[3] = XQMRD(15);
+    }
+}
+#endif
+
 #endif

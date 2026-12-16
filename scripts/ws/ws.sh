@@ -33,9 +33,11 @@ case "$cmd" in
   compile)  q "cd ~/cvw; python3 \$WALLY/sim/vcs/run_vcs compile $1 none --wkdir \$WALLY/sim/vcs/wkdir/$2 ${*:3} |& tail -3" ;;
   run)
     cfg=$1; wk=$2; prog=$3; tag=${4:-$3}
-    q "cd ~/cvw; date > ~/runs/$tag.start; rm -f ~/runs/$tag.end; \
+    # ssh -f: the remote session stays open for the whole run, so the local client goes to the background
+    ssh -f -n $H "$E cd ~/cvw; date > ~/runs/$tag.start; rm -f ~/runs/$tag.end; \
       (nohup python3 \$WALLY/sim/vcs/run_vcs run $cfg $prog --wkdir \$WALLY/sim/vcs/wkdir/$wk \
-       --args +ElfFile=\$WALLY/examples/C/imc/$prog > ~/runs/$tag.log < /dev/null; date > ~/runs/$tag.end) >& /dev/null &"
+       --args +ElfFile=\$WALLY/examples/C/imc/$prog > ~/runs/$tag.log < /dev/null; date > ~/runs/$tag.end) < /dev/null >& /dev/null &" \
+      > /dev/null 2>&1
     echo "started $tag on $H" ;;
   speed)    q "cd \$WALLY/sim/vcs/wkdir/$1; ./sim_out +TEST=speed +ElfFile=\$WALLY/examples/C/imc/$2 +INSTR_LIMIT=$3 -no_save |& tail -3" ;;
   status)   q 'cd ~/runs; foreach f (*.log)
@@ -47,8 +49,9 @@ end' ;;
   fetch)    d=${2:-results/rtl/runs}; mkdir -p "$d"; scp "$H:runs/$1.*" "$d/" 2>&1 | grep -v xhost || true ;;
   synth)
     cfg=$1; f=$2; tag=${3:-synth_${1}_$2}
-    q "cd ~/cvw/synthDC; date > ~/runs/$tag.start; rm -f ~/runs/$tag.end; (nohup make synth DESIGN=wallypipelinedcore CONFIG=$cfg \
-      TECH=saed32psyn FREQ=$f USESRAM=0 MAXOPT=1 AUTOUNGROUP=0 SAIFPOWER=0 > ~/runs/$tag.log < /dev/null; date > ~/runs/$tag.end) >& /dev/null &"
+    ssh -f -n $H "$E cd ~/cvw/synthDC; date > ~/runs/$tag.start; rm -f ~/runs/$tag.end; (nohup make synth DESIGN=wallypipelinedcore CONFIG=$cfg \
+      TECH=saed32psyn FREQ=$f USESRAM=0 MAXOPT=1 AUTOUNGROUP=0 SAIFPOWER=0 > ~/runs/$tag.log < /dev/null; date > ~/runs/$tag.end) < /dev/null >& /dev/null &" \
+      > /dev/null 2>&1
     echo "started $tag on $H" ;;
   *) echo "unknown command $cmd"; exit 1 ;;
 esac

@@ -28,7 +28,7 @@ for part in blk:0:60 head:632:648; do
         cp "build/${name}_wally_obj/$cfg/model.elf" "$elf"
         python3 "$WALLY/bin/elf2hex" "$elf" "$elf.memfile"
         extractFunctionRadix.sh "$elf" > /dev/null
-        ext=(); case "$cfg" in X*|B2|B5) ext=(--extension=xqmac8) ;; esac
+        ext=(); case "$cfg" in X*|B[2-9]) ext=(--extension=xqmac8) ;; esac
         spike --isa=RV64IMC "${ext[@]}" "build/${name}_spike_obj/$cfg/model.elf" > "results/rtl/block/spike_${name}_$cfg.log" 2>&1 || true
         echo "$name $cfg: $(stat -c %s "$elf") bytes, Spike $(grep -E '^(TOTAL|RESULT)' "results/rtl/block/spike_${name}_$cfg.log" | tr '\n' ' ')"
     done

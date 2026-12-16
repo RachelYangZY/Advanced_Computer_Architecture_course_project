@@ -31,7 +31,7 @@ mkdir -p "$RES"
 logs=()
 for cfg in "${CFGS[@]}"; do
     ext=()
-    case "$cfg" in X*|B2|B5) ext=(--extension=xqmac8) ;; esac
+    case "$cfg" in X*|B[2-9]) ext=(--extension=xqmac8) ;; esac
     echo "== spike $cfg"
     set +e
     "$spike_bin" --isa=RV64IMC "${ext[@]}" "$OUT/$cfg/model.elf" > "$RES/$cfg.log" 2>&1

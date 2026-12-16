@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build a generated model (gen_model.py --ref ...) for Spike with one kernel library.
-# usage: build_model.sh <gen_dir> <out_dir> <B0|B1|X1MAC|X1|B2|X3|B1EW>...
+# usage: build_model.sh <gen_dir> <out_dir> <B0|B1|X1MAC|X1|B2|X3|B5|B6|X7|B8|B1EW>...
 #   Versions form one chain; B# = software change, X# = hardware change, each includes the one before.
 #   B0    reference kernels (src/gen/ops_ref.c), TFLite-exact
 #   B1    + optimized scalar FC/BMM/CONV (src/gen/ops_opt.c)
@@ -9,6 +9,11 @@
 #   X3    B2 + ldpi pointer-update loads in the GEMM loop (docs/EXT_POSTINC.md); also the software for X4
 #   B5    X3/X4 + non-GEMM kernels (src/gen/ops_ng_opt.c: TRANSPOSE/SLICE row copies, MEAN with xqmac8,
 #         SOFTMAX restructure, LUT unroll) and xrequant in the elementwise kernels; runs on X4 hardware
+#   B6    B5 + D-cache tiling of FULLY_CONNECTED/CONV_2D over output channels (ops_opt.c GEMM_TILE;
+#         TILE_BYTES=<n> overrides the 8 KB tile budget)
+#   X7    B6 + xqmacc/xqmrd internal accumulators, 4-row x 4-channel GEMM tile (docs/EXT_XACC.md)
+#   B8    X7 + BATCH_MATMUL on the accumulator kernel, folded zero-point terms, and no clamp after xrequant
+#         when the activation range is the full int8 range (ops_opt.c BMM_XACC); runs on X7 hardware
 #   B1EW  B1 + the elementwise fast path (side measurement: best software-only baseline, not part of the chain)
 # OPT (default -O2) sets the optimization level for every configuration; EXTRA_CFLAGS is added to every compile
 # (-DWALLY_OUT: print through the CV-Wally testbench HTIF putchar instead of Spike syscalls).
@@ -43,7 +48,7 @@ for cfg in "$@"; do
     cc -c "$project_root/src/gen/ops_ref.c" -o "$d/ops_ref.o"
     objs=("$d/ops_ref.o")
     case "$cfg" in B1EW|B2|X3) cc -c "$project_root/src/gen/ops_ew_opt.c" -o "$d/ops_ew_opt.o"; objs+=("$d/ops_ew_opt.o") ;; esac
-    case "$cfg" in B5)
+    case "$cfg" in B5|B6|X7|B8)
         cc -DUSE_XREQUANT -c "$project_root/src/gen/ops_ew_opt.c" -o "$d/ops_ew_opt.o"
         cc -DGEMM_XQMAC8 -c "$project_root/src/gen/ops_ng_opt.c" -o "$d/ops_ng_opt.o"
         objs+=("$d/ops_ew_opt.o" "$d/ops_ng_opt.o") ;;
@@ -53,6 +58,13 @@ for cfg in "$@"; do
         B1|B1EW) cc -c "$project_root/src/gen/ops_opt.c" -o "$d/ops_opt.o"; objs+=("$d/ops_opt.o") ;;
         X1|B2) cc -DGEMM_XQMAC8 -DUSE_XREQUANT -c "$project_root/src/gen/ops_opt.c" -o "$d/ops_opt.o"; objs+=("$d/ops_opt.o") ;;
         X3|B5) cc -DGEMM_XQMAC8 -DUSE_XREQUANT -DGEMM_LDPI -c "$project_root/src/gen/ops_opt.c" -o "$d/ops_opt.o"; objs+=("$d/ops_opt.o") ;;
+        B6) cc -DGEMM_XQMAC8 -DUSE_XREQUANT -DGEMM_LDPI -DGEMM_TILE ${TILE_BYTES:+-DGEMM_TILE_BYTES=$TILE_BYTES} \
+               -c "$project_root/src/gen/ops_opt.c" -o "$d/ops_opt.o"; objs+=("$d/ops_opt.o") ;;
+        X7) cc -DGEMM_XQMAC8 -DUSE_XREQUANT -DGEMM_LDPI -DGEMM_TILE -DGEMM_XACC ${TILE_BYTES:+-DGEMM_TILE_BYTES=$TILE_BYTES} \
+               -c "$project_root/src/gen/ops_opt.c" -o "$d/ops_opt.o"; objs+=("$d/ops_opt.o") ;;
+        B8) cc -DGEMM_XQMAC8 -DUSE_XREQUANT -DGEMM_LDPI -DGEMM_TILE -DGEMM_XACC -DBMM_XACC \
+               ${TILE_BYTES:+-DGEMM_TILE_BYTES=$TILE_BYTES} -c "$project_root/src/gen/ops_opt.c" -o "$d/ops_opt.o"
+            objs+=("$d/ops_opt.o") ;;
         X1MAC) cc -DGEMM_XQMAC8 -c "$project_root/src/gen/ops_opt.c" -o "$d/ops_opt.o"; objs+=("$d/ops_opt.o") ;;
         *) echo "unknown config $cfg" >&2; exit 2 ;;
     esac

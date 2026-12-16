@@ -31,7 +31,7 @@ if [ "${SPIKE:-0}" = 1 ]; then
     EXTRA_CFLAGS="$HB" bash scripts/build/build_model.sh build/gen_target build/model_spikehb_obj "$@"
     mkdir -p results/rtl/model
     for cfg in "$@"; do
-        ext=(); case "$cfg" in X*|B2|B5) ext=(--extension=xqmac8) ;; esac
+        ext=(); case "$cfg" in X*|B[2-9]) ext=(--extension=xqmac8) ;; esac
         "$HOME/riscv/bin/spike" --isa=RV64IMC "${ext[@]}" "build/model_spikehb_obj/$cfg/model.elf" > "results/rtl/model/spike_$cfg.log" 2>&1 || true
         grep -E "^(TOTAL|RESULT)" "results/rtl/model/spike_$cfg.log"
     done

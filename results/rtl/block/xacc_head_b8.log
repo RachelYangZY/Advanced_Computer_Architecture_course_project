@@ -1,0 +1,36 @@
+Chronologic VCS simulator copyright 1991-2022
+Contains Synopsys proprietary information.
+Compiler version T-2022.06_Full64; Runtime version T-2022.06_Full64;  Dec 16 10:57 2026
+"/home/course/ee645519/cvw/testbench/common/riscvassertions_wally.sv", 34: testbench.riscvassertions_wally.unnamed$$_18: started at 0s failed at 0s
+	Offending '(64'b0000000000000000000000000000000000000000111111111111111111111111 >= 64'h0000000007ffffff)'
+Warning: "/home/course/ee645519/cvw/testbench/common/riscvassertions_wally.sv", 34: testbench.riscvassertions_wally.unnamed$$_18: at time 0
+Some regression tests will fail if UNCORE_RAM_RANGE is less than 64'h07FFFFFF
+Running 1 test
+PROF op=632 kind=MEAN macs=0 instret=31237 cycles=67997 bpw=974 lds=6 sts=0 dca=6146 dcm=604 dcs=29254 icm=10 ics=438 mds=0
+PROF op=633 kind=RESHAPE macs=0 instret=22 cycles=262 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=80 icm=1 ics=40 mds=0
+PROF op=634 kind=SQUARED_DIFFERENCE macs=0 instret=436752 cycles=664005 bpw=1416 lds=38809 sts=46 dca=119115 dcm=1256 dcs=70436 icm=18 ics=721 mds=75648
+PROF op=635 kind=MEAN macs=0 instret=31037 cycles=66466 bpw=794 lds=6 sts=0 dca=6146 dcm=601 dcs=28829 icm=2 ics=80 mds=0
+PROF op=636 kind=ADD macs=0 instret=10445 cycles=12220 bpw=4 lds=3 sts=7 dca=1285 dcm=13 dcs=520 icm=14 ics=560 mds=197
+PROF op=637 kind=RSQRT macs=0 instret=985 cycles=1677 bpw=3 lds=49 sts=147 dca=602 dcm=8 dcs=320 icm=3 ics=121 mds=0
+PROF op=638 kind=MUL macs=0 instret=2296 cycles=3500 bpw=5 lds=1 sts=1 dca=645 dcm=6 dcs=240 icm=9 ics=398 mds=394
+PROF op=639 kind=SUB macs=0 instret=10257 cycles=11970 bpw=192 lds=43 sts=48 dca=1285 dcm=3 dcs=120 icm=14 ics=560 mds=197
+PROF op=640 kind=RESHAPE macs=0 instret=22 cycles=102 bpw=0 lds=0 sts=0 dca=11 dcm=1 dcs=40 icm=1 ics=80 mds=0
+PROF op=641 kind=MUL macs=0 instret=309241 cycles=491619 bpw=791 lds=198 sts=1 dca=78073 dcm=1188 dcs=66760 icm=3 ics=80 mds=75648
+PROF op=642 kind=RESHAPE macs=0 instret=22 cycles=376 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=196 icm=2 ics=80 mds=0
+PROF op=643 kind=ADD macs=0 instret=398789 cycles=629070 bpw=1556 lds=38809 sts=6 dca=119116 dcm=1253 dcs=74023 icm=8 ics=320 mds=37824
+PROF op=644 kind=MUL macs=0 instret=422122 cycles=607852 bpw=397 lds=1 sts=1 dca=115700 dcm=1190 dcs=71215 icm=1 ics=40 mds=75648
+PROF op=645 kind=ADD macs=0 instret=587280 cycles=737880 bpw=1200 lds=591 sts=6 dca=194370 dcm=1203 dcs=71217 icm=2 ics=80 mds=37824
+PROF op=646 kind=SLICE macs=0 instret=354 cycles=1880 bpw=10 lds=0 sts=1 dca=109 dcm=11 dcs=825 icm=14 ics=560 mds=3
+PROF op=647 kind=FULLY_CONNECTED macs=192000 instret=201064 cycles=392177 bpw=557 lds=6053 sts=1 dca=62110 dcm=3710 dcs=168277 icm=23 ics=996 mds=5000
+TOTAL instret=2441925 cycles=3689053
+CHECK t776 n=1000 mismatches=0 max_diff=0 top1=960 golden_top1=960
+RESULT PASS
+/home/course/ee645519/cvw/examples/C/imc/head_b8 succeeded.  Brilliant!!!
+SUCCESS! All tests ran without failures.
+$finish called from file "/home/course/ee645519/cvw/testbench/testbench.sv", line 380.
+$finish at simulation time             47873660
+           V C S   S i m u l a t i o n   R e p o r t 
+Time: 47873660
+CPU Time:    165.960 seconds;       Data structure size:  16.4Mb
+Wed Dec 16 11:00:32 2026
+run_vcs run Config=rv64imc_mem tests=head_b8 lockstep=False args='+ElfFile=/home/course/ee645519/cvw/examples/C/imc/head_b8' params='' define=''

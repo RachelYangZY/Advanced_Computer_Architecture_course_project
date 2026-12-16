@@ -6,7 +6,7 @@ usage: instr_mix.py CFG=ELF:HIST [CFG=ELF:HIST ...]
   HIST  stderr of `spike -g ...` ("PC Histogram size:N" then "<hex pc> <count>" lines)
 
 Classes: load, store, multiply (mul*), divide (div*/rem*), branch (conditional), jump (jal/jalr/j/jr),
-custom (xqmac8 = custom-0 funct3 0, xrequant = custom-0 funct3 1), csr, alu (everything else).
+custom (custom-0 funct3 0 xqmac8, 1 xrequant, 2 xqmacc, 3 xqmrd), csr, alu (everything else).
 Prints Markdown: totals, mix, memory instructions per MAC, code size, custom-instruction frequency,
 and the top functions (with their own mix).
 """
@@ -25,7 +25,7 @@ BRANCHES = {"beq", "bne", "blt", "bge", "bltu", "bgeu", "beqz", "bnez", "bltz", 
 JUMPS = {"jal", "jalr", "j", "jr", "ret", "call", "tail", "c.j", "c.jr", "c.jalr", "c.jal"}
 MULS = {"mul", "mulh", "mulhu", "mulhsu", "mulw", "c.mul"}
 DIVS = {"div", "divu", "rem", "remu", "divw", "divuw", "remw", "remuw"}
-CLASSES = ["load", "store", "alu", "multiply", "branch", "jump", "xqmac8", "xrequant", "csr", "divide"]
+CLASSES = ["load", "store", "alu", "multiply", "branch", "jump", "xqmac8", "xrequant", "csr", "divide", "xqmacc", "xqmrd"]
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+([0-9a-f]+)\s+(\S+)\s*(.*)$")
 MACS = 1_253_683_200
 
@@ -38,6 +38,12 @@ def classify(enc: str, mn: str) -> str:
             return "xqmac8"
         if f3 == 1:
             return "xrequant"
+        if f3 == 2:
+            return "xqmacc"
+        if f3 == 3:
+            return "xqmrd"
+    if len(enc) == 8 and (word & 0x7F) == 0x2B and ((word >> 12) & 7) == 3:   # custom-1 ldpi
+        return "load"
     base = mn.split(".")[-1] if mn.startswith("c.") and mn not in LOADS | STORES | BRANCHES | JUMPS | MULS else mn
     if mn in LOADS:
         return "load"

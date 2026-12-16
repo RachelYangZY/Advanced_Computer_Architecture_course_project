@@ -17,6 +17,15 @@ static constexpr uint32_t xrequant_match =
 static constexpr uint32_t xrequant_mask =
     (0x7fU << 25) | (0x7U << 12) | 0x7fU;
 
+// X7 accumulator file (docs/EXT_XACC.md): sixteen 32-bit accumulators inside the xqmac unit.
+//   xqmacc a, rs1, rs2 (funct3 = 2): acc[a] += 8-lane dot product; a is the rd field (0-15), no register write.
+//   xqmrd  rd, a      (funct3 = 3): rd = sext(acc[a]); acc[a] = 0; a is the rs1 field (0-15), rs2 must be x0.
+static constexpr uint32_t xqmacc_match = (0x2bU << 25) | (0x2U << 12) | 0x0bU;
+static constexpr uint32_t xqmacc_mask = (0x7fU << 25) | (0x7U << 12) | 0x7fU;
+static constexpr uint32_t xqmrd_match = (0x2bU << 25) | (0x3U << 12) | 0x0bU;
+static constexpr uint32_t xqmrd_mask = (0x7fU << 25) | (0x1fU << 20) | (0x7U << 12) | 0x7fU;
+static uint32_t xacc[16];
+
 // ldpi (custom-1, I-type, funct3 = 3): rs1 += sext(imm12); rd = mem64[rs1] (pre-increment). See docs/EXT_POSTINC.md.
 static constexpr uint32_t ldpi_match = (0x3U << 12) | 0x2bU;
 static constexpr uint32_t ldpi_mask = (0x7U << 12) | 0x7fU;
@@ -41,6 +50,17 @@ struct ldpi_arg_t : public arg_t {
     }
 };
 
+struct acc_arg_t : public arg_t {
+    explicit acc_arg_t(bool in_rs1) : in_rs1(in_rs1) {}
+    std::string to_string(insn_t insn) const override
+    {
+        return "acc" + std::to_string(in_rs1 ? insn.rs1() : insn.rd());
+    }
+    bool in_rs1;
+};
+static acc_arg_t x_acc_rd(false);
+static acc_arg_t x_acc_rs1(true);
+
 static xreg_arg_t x_rd(0);
 static xreg_arg_t x_rs1(1);
 static xreg_arg_t x_rs2(2);
@@ -63,6 +83,36 @@ static reg_t xqmac8_execute(processor_t* processor, insn_t insn, reg_t pc)
 
     if (insn.rd() != 0) {
         state->XPR.write(insn.rd(), static_cast<reg_t>(result));
+    }
+    return pc + 4;
+}
+
+static reg_t xqmacc_execute(processor_t* processor, insn_t insn, reg_t pc)
+{
+    state_t* state = processor->get_state();
+    if (insn.rd() >= 16) {
+        throw trap_illegal_instruction(insn.bits());
+    }
+    reg_t packed_a = state->XPR[insn.rs1()];
+    reg_t packed_b = state->XPR[insn.rs2()];
+    int32_t dot = 0;
+    for (int lane = 0; lane < 8; ++lane) {
+        dot += static_cast<int8_t>(packed_a >> (8 * lane)) * static_cast<int8_t>(packed_b >> (8 * lane));
+    }
+    xacc[insn.rd()] += static_cast<uint32_t>(dot);   // wraps modulo 2^32 like the hardware adder
+    return pc + 4;
+}
+
+static reg_t xqmrd_execute(processor_t* processor, insn_t insn, reg_t pc)
+{
+    state_t* state = processor->get_state();
+    if (insn.rs1() >= 16) {
+        throw trap_illegal_instruction(insn.bits());
+    }
+    int32_t value = static_cast<int32_t>(xacc[insn.rs1()]);
+    xacc[insn.rs1()] = 0;
+    if (insn.rd() != 0) {
+        state->XPR.write(insn.rd(), static_cast<reg_t>(static_cast<int64_t>(value)));
     }
     return pc + 4;
 }
@@ -150,6 +200,10 @@ struct xqmac8_extension_t : public extension_t {
              xrequant_execute,              xrequant_execute, xrequant_execute},
             {ldpi_match, ldpi_mask, ldpi_execute, ldpi_execute, ldpi_execute,
              ldpi_execute, ldpi_execute, ldpi_execute, ldpi_execute, ldpi_execute},
+            {xqmacc_match, xqmacc_mask, xqmacc_execute, xqmacc_execute, xqmacc_execute,
+             xqmacc_execute, xqmacc_execute, xqmacc_execute, xqmacc_execute, xqmacc_execute},
+            {xqmrd_match, xqmrd_mask, xqmrd_execute, xqmrd_execute, xqmrd_execute,
+             xqmrd_execute, xqmrd_execute, xqmrd_execute, xqmrd_execute, xqmrd_execute},
         };
     }
 
@@ -161,6 +215,8 @@ struct xqmac8_extension_t : public extension_t {
             new disasm_insn_t("xrequant", xrequant_match, xrequant_mask,
                               {&x_rd, &x_rs1, &x_rs2}),
             new disasm_insn_t("ldpi", ldpi_match, ldpi_mask, {&x_rd, &x_ldpi}),
+            new disasm_insn_t("xqmacc", xqmacc_match, xqmacc_mask, {&x_acc_rd, &x_rs1, &x_rs2}),
+            new disasm_insn_t("xqmrd", xqmrd_match, xqmrd_mask, {&x_rd, &x_acc_rs1}),
         };
     }
 };

@@ -90,8 +90,9 @@ faster: 53% of X1's instructions (section 3.3).
 | base (rv64imc) | 140,544 | 1.789 ns | 0.000 ns | multiplier partial-product register (`PP1M`) |
 | X1 (+ xqmac8, xrequant) | 164,747 | 1.789 ns | 0.000 ns | xqmac8 product register (`prodM`) |
 | X4 (+ ldpi, forwarding) | 173,521 | 1.791 ns | -0.002 ns | multiplier partial-product register (`PP1M`) |
+| X7 (+ 16 accumulators) | 180,773 | 1.788 ns | 0.000 ns | multiplier partial-product register (`PP1M`) |
 
-All three critical paths have the same structure. The netlist is flattened, so this is read off the cell types and
+All four critical paths have the same structure. The netlist is flattened, so this is read off the cell types and
 net names in `results/rtl/synth/timing_*.rep`:
 1. a register-number compare (XNOR into NAND4) in the forwarding logic,
 2. a large buffer (fanout 37) driving the operand-forwarding mux (AO222),
@@ -109,8 +110,12 @@ use SRAM macros).
 | Version | Cycles | Instructions | CPI | D$ miss | mispredict | load-use | mul/xrq use | other |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | B0 | *running* | 12,705 M | | | | | | |
+| X1 | 2,365.3 M | 1,696.8 M | 1.39 | 18.9% | 4.4% | 0.8% | 0.3% | 3.3% |
+| B2 | 1,926.2 M | 1,293.1 M | 1.49 | 23.2% | 4.1% | 1.0% | 0.5% | 3.7% |
 | X3 | 1,787.0 M | 1,159.7 M | 1.54 | 25.0% | 4.4% | 1.1% | 0.6% | 3.7% |
 | B5 | 1,346.2 M | 806.2 M | 1.67 | 33.2% | 1.4% | 0.6% | 1.1% | 3.6% |
+
+(Later versions: section 3.)
 
 (Percentages are of all cycles; the rest retire instructions. I$ misses are 0.0%: the whole program fits in 16 KB.)
 
@@ -152,7 +157,7 @@ Instruction counts are Spike, whole model.
 - **Implementation.** `src/ieu/xqmac8.sv`, `src/mdu/xrequant.sv` (fork); `gemm_core.h` (`GEMM_XQMAC8`). See
   `results/rtl/stage2.md`, `stage3.md`.
 - **Improvement.** Instructions 6,585 M -> 1,696 M (3.88x). One FC tile in RTL: 49,192 -> 6,718 cycles (7.3x). Area +3.3%
-  (xqmac8) and +11.1% (xrequant). Cycles: *running*.
+  (xqmac8) and +11.1% (xrequant). Cycles: **2,365.3 M** (B1: *running*).
 
 ### 3.3 B2: elementwise fast path (software)
 - **Bottleneck.** With the GEMMs 4x faster, the elementwise ops (ADD, MUL, SQUARED_DIFFERENCE) became 34% of X1's
@@ -161,7 +166,7 @@ Instruction counts are Spike, whole model.
 - **Solution.** Recognize the common shapes (same shape, scalar or per-row broadcast) and run a flat loop with the
   requantization parameters hoisted.
 - **Implementation.** `src/gen/ops_ew_opt.c`.
-- **Improvement.** Instructions 1,696 M -> 1,293 M (1.31x). Cycles: *running*.
+- **Improvement.** Instructions 1,696 M -> 1,293 M (1.31x). Cycles 2,365.3 M -> **1,926.2 M (1.23x)**.
 
 ### 3.4 X3/X4: ldpi pre-increment load and pointer forwarding (hardware)
 - **Bottleneck.** In the xqmac8 inner loop (6 loads, 8 xqmac8, 8 accumulating adds), every one of the 6 operand
@@ -169,8 +174,8 @@ Instruction counts are Spike, whole model.
 - **Solution.** `ldpi rd, imm(rs1)`: `rs1 += imm; rd = mem64[rs1]`, folding the pointer update into the load. X4
   forwards the updated pointer, so back-to-back ldpi on the same stream do not stall.
 - **Implementation.** Fork branches `stage8-ldpi`, `x4-ldpi-fwd`; `docs/EXT_POSTINC.md`.
-- **Improvement.** Instructions 1,293 M -> 1,159 M (1.12x). Cycles: X3 software on the X4 core, **1,787.0 M**.
-  Area +5.3%.
+- **Improvement.** Instructions 1,293 M -> 1,159 M (1.12x). Cycles 1,926.2 M -> **1,787.0 M (1.08x)** (X3 software on
+  the X4 core). Area +5.3%.
 - **What the realistic memory shows.** X3 has CPI 1.54, and 25% of all its cycles are D-cache misses (447 M cycles).
   Removing address adds cannot reduce those.
 
@@ -210,10 +215,10 @@ Instruction counts are Spike, whole model.
   The cycle gain is smaller than the instruction gain because the D-cache stall cycles (447 M) did not change; they
   are now 33% of all cycles.
 
-### 3.6 Next: B6, cache tiling of FULLY_CONNECTED (software, planned)
-- **Bottleneck (measured).** FULLY_CONNECTED is 69% of B5's cycles, and 41% of those are D-cache stalls (382 M cycles,
-  28% of the model). Per block, the four FC ops miss 768,362 times. The compulsory traffic (every weight, input and
-  output byte read once) is only 16,368 lines, so the FC ops miss **47x more than necessary**.
+### 3.6 B6: cache tiling of FULLY_CONNECTED and CONV_2D (software)
+- **Bottleneck (measured on B5).** FULLY_CONNECTED is 69% of B5's cycles, and 41% of those are D-cache stalls (382 M
+  cycles, 28% of the model). Per block, the four FC ops miss 768,362 times. The compulsory traffic (every weight,
+  input and output byte read once) is only 16,368 lines, so the FC ops miss **47x more than necessary**.
 - **Cause.** The kernel computes two activation rows against all N weight rows, then the next two rows. A weight
   matrix is 36-144 KB, larger than the 16 KB D-cache, so it is re-read from memory for each of the 99 row pairs:
 
@@ -225,37 +230,204 @@ Instruction counts are Spike, whole model.
   | fc2 (768 -> 192) | 144 KB | 228,096 | 238,308 |
 
   Weight re-streaming alone accounts for 89% of the measured misses.
-- **Solution.** Tile over output channels. Pick NT channels whose weights plus two activation rows fit in about
-  12 KB of the D-cache, `(NT + 2) x K <= 12 KB`. Run all 197 rows against one tile before moving to the next. The
-  weights are then read once, and the activations once per tile.
-- **Predicted improvement.** Per block, misses drop from 768 K to about 66 K, which saves about 29.5 M cycles per
-  block. Whole model: about 1,346 M -> about 990 M cycles (about 1.36x), with no instruction change.
+- **Solution.** Tile over output channels. Pick NT channels (a multiple of 4) whose weights plus two activation rows
+  fit in 8 KB, half of the D-cache: `NT = (8192 / K - 2)`, rounded down to a multiple of 4. All 197 rows run against
+  one tile before the next tile starts, so each weight is read from memory once and the activations once per tile.
+  CONV_2D (the patch embedding) builds all 196 im2col rows once (147 KB) and uses the same tiled loop.
+  The budget comes from a sweep with Spike's cache model (same geometry, `scripts/run/tile_sweep.sh`), D-cache read
+  misses of stem + block 0: B5 1,145,236; 4 KB 468,323; **8 KB 358,697**; 12 KB 386,536; 14 KB 456,933. Larger
+  tiles leave too little room for the activation rows and outputs.
+- **Implementation.** `src/gen/ops_opt.c`: `gemm_rows_tiled` and the CONV_2D im2col buffer, under `-DGEMM_TILE`
+  (`GEMM_TILE_BYTES` overrides the 8 KB budget).
+- **Improvement.** Instructions 808.2 M -> 789.1 M (Spike, bit-exact). Cycles 1,346.2 M -> **1,009.2 M (1.33x)**,
+  close to the 990 M predicted. D-cache stall cycles 446.6 M -> 124.3 M. FC misses per block 768,362 -> 119,532
+  (6.4x fewer): qkv 19,557, proj 6,129, fc1 27,286, fc2 66,560. fc2 is above the 66 K predicted for the whole block
+  because its K = 768 allows only NT = 8, so the 151 KB of activations are re-read 24 times.
+
+### 3.7 Bottleneck analysis after B6
+B6 runs at CPI 1.28, and 78% of its cycles retire an instruction. The cache is no longer the main problem; the
+instruction count is.
+
+**Where the cycles go (RTL, whole model, 1,009.2 M cycles).**
+
+| Op kind | Cycles | Share | CPI | Retiring | D$ miss | Mispredict | Other stalls |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| FULLY_CONNECTED | 603.4 M | 59.8% | 1.22 | 81.7% | 10.9% | 3.0% | 4.4% |
+| BATCH_MATMUL | 184.1 M | 18.2% | 1.34 | 74.7% | 16.6% | 2.4% | 6.3% |
+| SOFTMAX | 89.4 M | 8.9% | 1.25 | 80.2% | 3.0% | 4.9% | 11.9% |
+| ADD | 34.9 M | 3.5% | 1.37 | 73.1% | 12.3% | 0.4% | 14.2% |
+| MUL | 25.3 M | 2.5% | 1.59 | 63.0% | 13.6% | 0.6% | 22.8% |
+| CONV_2D | 19.1 M | 1.9% | 1.33 | 75.1% | 16.5% | 1.5% | 6.9% |
+| everything else | 53.0 M | 5.3% | | | | | |
+| **total** | **1,009.2 M** | | **1.28** | **78.0%** | **12.3%** | **2.8%** | **6.9%** |
+
+("Other stalls" = load-use 0.9%, mul/xrequant use 1.4%, store 0.3%, and 4.3% not attributed by the counters, mostly
+the 1-cycle fetch bubble of every correctly predicted taken branch.)
+
+**Which instructions (Spike, stem + block 0, 84.3 M instructions).**
+
+| Class | Share | | Function | Share |
+|---|---:|---|---|---:|
+| ALU (add, addi, shifts, ...) | 43.2% | | `gemm_nt_rows` (FC GEMM kernel) | 63.7% |
+| load (incl. ldpi) | 22.5% | | `gemm_rows_tiled` (FC requantization) | 7.2% |
+| xqmac8 | 19.5% | | `op_softmax_i8` | 7.0% |
+| branch | 9.1% | | `op_bmm_i8` | 5.6% |
+| store | 3.7% | | `gather`, `op_add_i8`, `im2col`, ... | 16.5% |
+| xrequant 1.1%, mul 0.7%, divide 0.004% | 1.8% | | | |
+
+One loop is 58.5% of all instructions: the FC kernel's 2-row x 4-channel inner loop, 24 instructions per 64 MACs:
+
+    6 ldpi (2 activation rows, 4 weight rows) + 8 xqmac8 + 8 add (acc += dot product) + addiw + blt
+
+The 8 `add`s (a third of the loop) exist only because `xqmac8` returns each dot product in a fresh register. The tile
+cannot grow, because the 8 sums, 8 dot products, 6 pointers and loaded words already fill the register file.
+
+**Cost of each instruction (RTL, measured with directed tests unless noted).**
+
+| Instruction | Cycles | Extra cycles if the next instruction uses the result | Path |
+|---|---:|---:|---|
+| add, addi, logic, shift | 1 | 0 | ALU in Execute, forwarded from Memory |
+| xqmac8 | 1 | 0 | in parallel with the ALU (`src/ieu/xqmac8.sv`) |
+| ld, ldpi (D-cache hit) | 1 | +1 (load-use) | address in Execute, data in Memory; the ldpi pointer is forwarded like an ALU result (X4) |
+| ld, ldpi (D-cache miss) | 40 (clean line) to 79 (dirty victim written back first); 48-53 average | | 30-cycle memory latency + 8 bus beats + fill |
+| mul, mulw | 1 | +1 | 2-stage multiplier (Execute, Memory); 200 dependent `mul`: 401 cycles |
+| xrequant | 1 | +1 | uses the multiplier's pipeline stages (`src/mdu/xrequant.sv`) |
+| div, rem | about 34 (64-bit) | blocking | radix-4 divider, 2 bits per cycle (from the configuration; not measured). Only 3,135 per block: under 0.02% of cycles |
+| branch, not taken | 1 | | static predictor: forward branches predicted not taken |
+| branch taken backward, jal | 2 | | predicted taken in Decode: 1 fetch bubble |
+| mispredicted branch, jalr | 3 | | resolved in Execute: 2 instructions flushed |
+
+**Critical path.** Section 2.2: 1.79 ns at 550 MHz, from the forwarding compare through the operand mux into the
+multiplier (Booth recoding, adder tree, `PP1M` register). The divider is not on it (it is iterative and nearly
+unused). Faster clocks are therefore not available without pipelining the multiplier, and every remaining gain has
+to come from fewer cycles.
+
+**Conclusion.** The largest item is the FC inner loop, 58.5% of instructions at 1 cycle each. The `add`s and the
+2-row limit can only be removed in hardware: accumulators inside the MAC unit (X7).
+
+### 3.8 X7: internal accumulators, xqmacc and xqmrd (hardware)
+- **Bottleneck.** Section 3.7: FULLY_CONNECTED is 60% of cycles at CPI 1.22, and its inner loop needs 24
+  instructions per 64 MACs, a third of them accumulating `add`s.
+- **Solution.** Sixteen 32-bit accumulators inside the MAC unit. `xqmacc a, rs1, rs2` adds an 8-lane dot product to
+  accumulator `a` and writes no register; `xqmrd rd, a` reads an accumulator and clears it. With 16 accumulators
+  the kernel computes a 4-row x 4-channel tile: **8 ldpi + 16 xqmacc + 2 loop instructions per 128 MACs** (0.20
+  instructions per MAC instead of 0.38).
+- **Implementation.** `docs/EXT_XACC.md`. CV-Wally fork branch `x7-xacc`: decode in `controller.sv`; the dot product
+  comes from the existing `xqmac8` unit in Execute; the accumulator file `src/mdu/xacc.sv` updates when the
+  instruction leaves Memory (a flushed instruction changes nothing); `xqmrd` returns through the MDU result path, so
+  a dependent instruction waits one cycle like after `mul`. Software: `gemm_nt_4rows` in `src/gen/gemm_core.h`.
+  Spike model in `src/spike_ext/xqmac8_spike.cc`.
+- **Verification.** Full model on Spike bit-exact; RTL directed test `src/rtl_tests/stage9_xacc.c` (all accumulators,
+  wrap-around, back-to-back read after accumulate, no false register dependency, squashed instructions, GEMM kernel)
+  PASS; 200 back-to-back `xqmacc` take 203 cycles; stem + block 0 and head on RTL bit-exact.
+- **Cost.** Area 173,521 -> 180,773 um^2 (+4.2% over X4; 16 x 32 accumulator flip-flops, a 32-bit adder, the dot
+  product register). Critical path unchanged (1.788 ns, same multiplier path; the accumulator adder starts from a
+  register in Memory).
+- **Improvement.** Instructions 789.1 M -> 589.4 M (1.34x). Cycles 1,009.2 M -> **874.3 M (1.15x)**. FC
+  603.4 M -> 472.7 M cycles.
+- **What the measurement shows.** Cycles improved less than instructions because two things got worse:
+  - D-cache stalls rose from 124.3 M to 182.6 M cycles. FC misses per block went from 119.5 K to 191.8 K, although
+    the 4-row kernel reads each weight tile half as often. The kernel stores its 16 results into `acc_x4[4][1024]`
+    (int32), whose rows are exactly 4 KB apart, the size of one D-cache way. All four rows map to the same cache
+    sets, fill a whole set, and evict weight-tile lines.
+  - FC mispredictions rose to 3.7% of FC cycles: the requantization loop clamps every output with two data-dependent
+    branches.
+  - BATCH_MATMUL did not change (184.0 M cycles): it still uses the `xqmac8` kernel at 0.77 instructions per MAC
+    (FC: 0.29), and is now 21% of all cycles.
+
+### 3.9 B8: BATCH_MATMUL on the accumulators, leaner requantization, cache-set fix (software)
+- **Bottleneck (measured on X7).**
+
+  | X7 op kind | Cycles | Share | Instructions per MAC | Requantization instructions per output |
+  |---|---:|---:|---:|---:|
+  | FULLY_CONNECTED | 472.7 M | 54.1% | 0.29 | 13 (incl. 2 clamp branches) |
+  | BATCH_MATMUL | 184.0 M | 21.0% | 0.77 | 17 (incl. a `mul` for the zero point and 2 clamp branches) |
+
+  plus the cache-set conflict of section 3.8 (D-cache stalls 20.9% of all cycles).
+- **Solution.**
+  - BATCH_MATMUL uses `gemm_nt_4rows`. B^T is padded with zero columns to a multiple of 4 (197 -> 200 for Q.K^T; the
+    3 extra outputs are not stored).
+  - The zero-point terms are folded once per column (`k.zp_a.zp_b - zp_a.colsum_j`) and once per row, so an output
+    costs two loads, two adds and `xrequant`.
+  - The clamp after `xrequant` is skipped when the activation range is the full int8 range, because `xrequant`
+    already saturates to [-128, 127] (all FC and BMM ops in DeiT-Tiny).
+  - `acc_x4` rows are 4 KB + 64 bytes apart, so they map to different cache sets.
+- **Implementation.** `src/gen/ops_opt.c` under `-DBMM_XACC` (B8 = X7 + `-DBMM_XACC`; runs on the X7 core).
+- **Improvement.** Instructions 589.4 M -> 521.2 M (1.13x, Spike, bit-exact). Cycles 874.3 M -> **749.6 M (1.17x)**.
+
+  | | X7 | B8 | |
+  |---|---:|---:|---:|
+  | BATCH_MATMUL cycles | 184.0 M | 124.7 M | 1.48x |
+  | FULLY_CONNECTED cycles | 472.7 M | 407.9 M | 1.16x |
+  | D-cache stall cycles | 182.6 M | 130.8 M | |
+  | FC misses per block | 191.8 K | 133.6 K | |
+  | Requantization loop (FC / BMM), instructions per output | 13 / 17 | 11 / 10 | |
+
+### 3.10 Bottleneck analysis after B8
+B8 runs at CPI 1.44 (749.6 M cycles, 1.36 s per inference at 550 MHz).
+
+| Op kind | Cycles | Share | CPI | Retiring | D$ miss | mul/xrq/xqmrd use | load-use | Other |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| FULLY_CONNECTED | 407.9 M | 54.4% | 1.43 | 69.8% | 18.6% | 2.0% | 2.0% | 7.6% |
+| BATCH_MATMUL | 124.7 M | 16.6% | 1.50 | 66.8% | 21.4% | 3.0% | 1.2% | 7.6% |
+| SOFTMAX | 89.4 M | 11.9% | 1.25 | 80.2% | 3.0% | 0.5% | 4.8% | 11.5% |
+| ADD, MUL, SQUARED_DIFFERENCE | 77.7 M | 10.4% | 1.49 | | | | | |
+| GELU, CONV_2D, TRANSPOSE, others | 49.9 M | 6.7% | | | | | | |
+| **total** | **749.6 M** | | **1.44** | **69.3%** | **17.4%** | **2.7%** | **2.3%** | **8.3%** |
+
+Instruction mix (Spike, stem + block 0): xqmacc 29.1%, ALU 28.4%, load 24.1%, branch 9.5%, store 5.2%, xrequant
+1.7%, xqmrd 0.9%, mul 0.8%. The 26-instruction `xqmacc` loop is 47% of all instructions.
+
+The remaining cycles, largest first:
+1. **Retiring instructions, 69%.** Mostly the `xqmacc` loop at 1 instruction per cycle: 16 MAC instructions and
+   8 loads per 128 MACs. Fewer cycles here need more work per instruction or more than one instruction per cycle.
+2. **D-cache misses, 17.4% (130.8 M cycles):** FC 75.9 M, BMM 26.7 M. These are sequential streams (weight tiles,
+   activation rows re-read per tile), which a hardware stream prefetcher would hide; software cannot overlap them
+   because the cache blocks on a miss.
+3. **Taken-branch bubbles and other unattributed cycles, about 7%:** every loop iteration pays one fetch bubble for
+   its backward branch with the static predictor.
+4. **Result-use stalls, 5%:** loads used by the next instruction (2.3%), and `xqmrd`/`xrequant`/`mul` results used
+   by the next instruction (2.7%; e.g. each `xqmrd` result is stored at once).
+5. **SOFTMAX (11.9%) and the elementwise ops (10.4%)**, now a fifth of the model.
 
 ## 4. Summary
-| Version | Type | Instructions (Spike) | Cycles (RTL, realistic memory) | CPI | Cycle speedup vs B0 |
-|---|---|---:|---:|---:|---:|
-| B0 | reference | 12,705 M | *running* | | |
-| B1 | software | 6,585 M | *running* | | |
-| X1 | hardware | 1,696 M | *running* | | |
-| B2 | software | 1,293 M | *running* | | |
-| X3 (on X4 core) | hardware | 1,159 M | 1,787.0 M | 1.54 | |
-| B5 | software | 808 M | 1,346.2 M | 1.67 | |
-| B6 | software (planned) | about 808 M | about 990 M (predicted) | | |
+| Version | Type | Instructions (Spike) | Cycles (RTL, realistic memory) | CPI | Cycle speedup vs X1 | Change |
+|---|---|---:|---:|---:|---:|---|
+| B0 | reference | 12,705 M | *running* | | | |
+| B1 | software | 6,585 M | *running* | | | register-blocked scalar GEMM |
+| X1 | hardware | 1,696 M | 2,365.3 M | 1.39 | 1.00x | xqmac8, xrequant |
+| B2 | software | 1,293 M | 1,926.2 M | 1.49 | 1.23x | elementwise fast path |
+| X3 (on X4 core) | hardware | 1,159 M | 1,787.0 M | 1.54 | 1.32x | ldpi, pointer forwarding |
+| B5 | software | 808 M | 1,346.2 M | 1.67 | 1.76x | non-GEMM kernels |
+| B6 | software | 789 M | 1,009.2 M | 1.28 | 2.34x | cache tiling |
+| X7 | hardware | 589 M | 874.3 M | 1.49 | 2.71x | 16 internal accumulators |
+| B8 | software | 521 M | 749.6 M | 1.44 | 3.16x | BMM on accumulators, leaner requantization |
 
-At 550 MHz, B5 runs one inference in 2.45 s on the realistic memory system.
+At 550 MHz, B8 runs one inference in 1.36 s on the realistic memory system (B5: 2.45 s). The B0 column will be
+filled when its RTL run finishes (the B0 block program is over 1 G cycles, more than 20 h on ws24).
+
+Core area (DC, SAED32, 550 MHz, no caches): base 140,544 um^2; X1 164,747 (+17.2%); X4 173,521 (+23.5%);
+X7 180,773 (+28.6%). All meet 550 MHz.
 
 ## 5. Reproducing
 ```
 # programs (WSL): stem + block 0 and head, with HPM readout; also runs them on Spike
-scripts/rtl/build_block_wally.sh B0 B1 X1 B2 X3 B5
+scripts/rtl/build_block_wally.sh B0 B1 X1 B2 X3 B5 B6 X7 B8
 # ws24: compile the realistic-memory core once, upload, run in the background
-build/w.sh checkout mem-base
-build/w.sh compile rv64imc_mem rv64imc_mem_f --fast
-build/w.sh push build/wally_model/{blk,head}_b5{,.memfile}
+build/w.sh checkout mem-base                      # X7/B8: x7-xacc (superset of mem-base)
+build/w.sh compile rv64imc_mem rv64imc_mem_f --fast  # X7/B8: rv64imc_xacc_f
+build/w.sh push build/wally_model/{blk,head}_b5{,.memfile,.objdump.addr,.objdump.lab}   # label maps are needed
 build/w.sh run rv64imc_mem rv64imc_mem_f blk_b5 mem_blk_b5      # and head_b5 -> mem_head_b5
 build/w.sh fetch mem_blk_b5 results/rtl/block
-# estimate and stall table
+# estimate and stall table; per-op D-cache misses
 python3 tools/analysis/block_estimate.py B5=results/rtl/block/mem_blk_b5.log,results/rtl/block/mem_head_b5.log
+python3 tools/analysis/op_misses.py B5=results/rtl/block/mem_blk_b5.log
 # validate the estimator against full-model Spike logs
 python3 tools/analysis/block_estimate.py --validate B5=results/model/B5.log
+# hot loops and instruction classes (Spike); tile-size sweep (Spike cache model)
+scripts/run/hot_paths.sh B6 X7 B8
+CFG=X7 scripts/run/tile_sweep.sh 4096 8192 12288
+# X7 RTL test and synthesis
+build/w.sh run rv64imc_mem rv64imc_xacc_f stage9_xacc xacc_stage9
+build/w.sh synth rv64imc_syn_x7 550 synth_x7
 ```
