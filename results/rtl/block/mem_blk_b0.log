@@ -1,0 +1,80 @@
+Chronologic VCS simulator copyright 1991-2022
+Contains Synopsys proprietary information.
+Compiler version T-2022.06_Full64; Runtime version T-2022.06_Full64;  Dec 15 19:56 2026
+"/home/course/ee645519/cvw/testbench/common/riscvassertions_wally.sv", 34: testbench.riscvassertions_wally.unnamed$$_18: started at 0s failed at 0s
+	Offending '(64'b0000000000000000000000000000000000000000111111111111111111111111 >= 64'h0000000007ffffff)'
+Warning: "/home/course/ee645519/cvw/testbench/common/riscvassertions_wally.sv", 34: testbench.riscvassertions_wally.unnamed$$_18: at time 0
+Some regression tests will fail if UNCORE_RAM_RANGE is less than 64'h07FFFFFF
+Running 1 test
+PROF op=0 kind=TRANSPOSE macs=0 instret=4167829 cycles=5551392 bpw=150531 lds=150528 sts=150528 dca=1305721 dcm=4707 dcs=279256 icm=5 ics=276 mds=0
+PROF op=1 kind=CONV_2D macs=28901376 instret=410398622 cycles=599942497 bpw=41076432 lds=10273577 sts=37672 dca=90506201 dcm=465288 dcs=18654235 icm=12 ics=480 mds=9709056
+PROF op=2 kind=TRANSPOSE macs=0 instret=905937 cycles=1298745 bpw=37635 lds=37632 sts=37632 dca=277849 dcm=2644 dcs=126491 icm=1 ics=80 mds=0
+PROF op=3 kind=RESHAPE macs=0 instret=22 cycles=379 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=158 icm=2 ics=40 mds=0
+PROF op=4 kind=TRANSPOSE macs=0 instret=868357 cycles=1299595 bpw=37635 lds=37632 sts=37632 dca=264428 dcm=3608 dcs=167606 icm=2 ics=80 mds=0
+PROF op=5 kind=QUANTIZE macs=0 instret=225853 cycles=404422 bpw=37634 lds=0 sts=0 dca=75281 dcm=1148 dcs=65585 icm=5 ics=240 mds=0
+PROF op=6 kind=CONCATENATION macs=0 instret=189197 cycles=297765 bpw=6 lds=0 sts=0 dca=75665 dcm=1189 dcs=70571 icm=2 ics=118 mds=2
+PROF op=7 kind=ADD macs=0 instret=5658355 cycles=6435740 bpw=245854 lds=37825 sts=37824 dca=795533 dcm=1783 dcs=95832 icm=15 ics=600 mds=0
+PROF op=8 kind=MEAN macs=0 instret=955140 cycles=1213912 bpw=38372 lds=38021 sts=0 dca=267564 dcm=631 dcs=29198 icm=10 ics=401 mds=0
+PROF op=9 kind=RESHAPE macs=0 instret=22 cycles=262 bpw=0 lds=0 sts=0 dca=11 dcm=3 dcs=120 icm=1 ics=40 mds=0
+PROF op=10 kind=SQUARED_DIFFERENCE macs=0 instret=5705478 cycles=6510335 bpw=236555 lds=37825 sts=37824 dca=795533 dcm=1189 dcs=66532 icm=9 ics=360 mds=0
+PROF op=11 kind=MEAN macs=0 instret=958931 cycles=1219295 bpw=38619 lds=38021 sts=0 dca=267564 dcm=629 dcs=30486 icm=3 ics=120 mds=0
+PROF op=12 kind=ADD macs=0 instret=29837 cycles=33362 bpw=988 lds=198 sts=197 dca=4176 dcm=10 dcs=400 icm=2 ics=80 mds=0
+PROF op=13 kind=RSQRT macs=0 instret=1412 cycles=2131 bpw=2 lds=197 sts=0 dca=602 dcm=6 dcs=240 icm=2 ics=80 mds=0
+PROF op=14 kind=MUL macs=0 instret=15703 cycles=19403 bpw=1135 lds=198 sts=197 dca=3191 dcm=7 dcs=280 icm=5 ics=200 mds=0
+PROF op=15 kind=SUB macs=0 instret=29641 cycles=33715 bpw=1184 lds=198 sts=197 dca=4176 dcm=3 dcs=120 icm=9 ics=360 mds=0
+PROF op=16 kind=RESHAPE macs=0 instret=22 cycles=102 bpw=0 lds=0 sts=0 dca=11 dcm=1 dcs=40 icm=1 ics=40 mds=0
+PROF op=17 kind=MUL macs=0 instret=3010566 cycles=3682648 bpw=208139 lds=37825 sts=37824 dca=606413 dcm=1184 dcs=66557 icm=2 ics=80 mds=0
+PROF op=18 kind=RESHAPE macs=0 instret=22 cycles=418 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=158 icm=1 ics=40 mds=0
+PROF op=19 kind=ADD macs=0 instret=5667534 cycles=6400749 bpw=236675 lds=37825 sts=37824 dca=795533 dcm=1188 dcs=70541 icm=2 ics=80 mds=0
+PROF op=20 kind=FULLY_CONNECTED macs=21786624 instret=180818716 cycles=218254594 bpw=397697 lds=198 sts=113472 dca=45162072 dcm=363843 dcs=14626280 icm=7 ics=318 mds=0
+PROF op=21 kind=RESHAPE macs=0 instret=22 cycles=260 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=80 icm=1 ics=40 mds=0
+PROF op=22 kind=TRANSPOSE macs=0 instret=2634959 cycles=3637173 bpw=113475 lds=113472 sts=113472 dca=803265 dcm=3548 dcs=206189 icm=2 ics=80 mds=0
+PROF op=23 kind=SLICE macs=0 instret=917453 cycles=1253662 bpw=37828 lds=37824 sts=37824 dca=267789 dcm=1187 dcs=70661 icm=6 ics=240 mds=0
+PROF op=24 kind=SLICE macs=0 instret=917453 cycles=1253592 bpw=37828 lds=37824 sts=37824 dca=267789 dcm=1187 dcs=70675 icm=2 ics=80 mds=0
+PROF op=25 kind=SLICE macs=0 instret=917453 cycles=1253609 bpw=37828 lds=37824 sts=37824 dca=267789 dcm=1188 dcs=70612 icm=2 ics=80 mds=0
+PROF op=26 kind=RESHAPE macs=0 instret=22 cycles=300 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=158 icm=1 ics=40 mds=0
+PROF op=27 kind=RESHAPE macs=0 instret=22 cycles=142 bpw=0 lds=0 sts=0 dca=11 dcm=1 dcs=40 icm=1 ics=40 mds=0
+PROF op=28 kind=MUL macs=0 instret=3019223 cycles=3693482 bpw=206634 lds=37825 sts=37824 dca=608796 dcm=1195 dcs=71346 icm=2 ics=120 mds=0
+PROF op=29 kind=MUL macs=0 instret=3018292 cycles=3693964 bpw=207563 lds=37825 sts=37824 dca=608796 dcm=1190 dcs=70665 icm=2 ics=40 mds=0
+PROF op=30 kind=TRANSPOSE macs=0 instret=872763 cycles=1288415 bpw=37827 lds=37824 sts=37824 dca=265768 dcm=3125 dcs=150637 icm=2 ics=80 mds=0
+PROF op=31 kind=RESHAPE macs=0 instret=22 cycles=300 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=119 icm=2 ics=80 mds=0
+PROF op=32 kind=RESHAPE macs=0 instret=22 cycles=141 bpw=0 lds=0 sts=0 dca=11 dcm=1 dcs=79 icm=1 ics=40 mds=0
+PROF op=33 kind=BATCH_MATMUL macs=7451328 instret=118652927 cycles=157538829 bpw=15300772 lds=1 sts=116427 dca=16533287 dcm=7227 dcs=367000 icm=11 ics=516 mds=116427
+PROF op=34 kind=RESHAPE macs=0 instret=22 cycles=301 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=80 icm=1 ics=40 mds=0
+PROF op=35 kind=SOFTMAX macs=0 instret=13562435 cycles=17099526 bpw=917741 lds=467483 sts=117609 dca=1065617 dcm=3663 dcs=214564 icm=18 ics=720 mds=117018
+PROF op=36 kind=RESHAPE macs=0 instret=22 cycles=261 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=80 icm=1 ics=80 mds=0
+PROF op=37 kind=RESHAPE macs=0 instret=22 cycles=142 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=80 icm=2 ics=40 mds=0
+PROF op=38 kind=BATCH_MATMUL macs=7451328 instret=114027373 cycles=155836148 bpw=15035930 lds=1 sts=37824 dca=15432845 dcm=95038 dcs=4134288 icm=2 ics=80 mds=37824
+PROF op=39 kind=RESHAPE macs=0 instret=22 cycles=262 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=80 icm=1 ics=40 mds=0
+PROF op=40 kind=TRANSPOSE macs=0 instret=881065 cycles=1213047 bpw=37827 lds=37824 sts=37824 dca=268733 dcm=1186 dcs=66455 icm=2 ics=118 mds=0
+PROF op=41 kind=RESHAPE macs=0 instret=22 cycles=260 bpw=0 lds=0 sts=0 dca=11 dcm=3 dcs=120 icm=1 ics=40 mds=0
+PROF op=42 kind=FULLY_CONNECTED macs=7262208 instret=60274384 cycles=72750397 bpw=132173 lds=198 sts=37824 dca=15054168 dcm=121157 dcs=4873375 icm=2 ics=80 mds=0
+PROF op=43 kind=ADD macs=0 instret=5658430 cycles=6430974 bpw=245779 lds=37825 sts=37824 dca=795533 dcm=1783 dcs=91582 icm=2 ics=80 mds=0
+PROF op=44 kind=MEAN macs=0 instret=955142 cycles=1212639 bpw=38374 lds=38021 sts=0 dca=267564 dcm=627 dcs=28274 icm=2 ics=80 mds=0
+PROF op=45 kind=RESHAPE macs=0 instret=22 cycles=262 bpw=0 lds=0 sts=0 dca=11 dcm=2 dcs=80 icm=1 ics=40 mds=0
+PROF op=46 kind=SQUARED_DIFFERENCE macs=0 instret=5705613 cycles=6509917 bpw=236420 lds=37825 sts=37824 dca=795533 dcm=1188 dcs=66569 icm=2 ics=80 mds=0
+PROF op=47 kind=MEAN macs=0 instret=954991 cycles=1214250 bpw=38225 lds=38021 sts=0 dca=267564 dcm=628 dcs=30406 icm=2 ics=118 mds=0
+PROF op=48 kind=ADD macs=0 instret=29837 cycles=33360 bpw=988 lds=198 sts=197 dca=4176 dcm=10 dcs=400 icm=2 ics=80 mds=0
+PROF op=49 kind=RSQRT macs=0 instret=1412 cycles=2091 bpw=2 lds=197 sts=0 dca=602 dcm=6 dcs=240 icm=2 ics=80 mds=0
+PROF op=50 kind=MUL macs=0 instret=15704 cycles=19322 bpw=1134 lds=198 sts=197 dca=3191 dcm=6 dcs=240 icm=2 ics=80 mds=0
+PROF op=51 kind=SUB macs=0 instret=29642 cycles=33354 bpw=1183 lds=198 sts=197 dca=4176 dcm=2 dcs=80 icm=2 ics=80 mds=0
+PROF op=52 kind=RESHAPE macs=0 instret=22 cycles=142 bpw=0 lds=0 sts=0 dca=11 dcm=1 dcs=40 icm=1 ics=40 mds=0
+PROF op=53 kind=MUL macs=0 instret=3011089 cycles=3682208 bpw=207616 lds=37825 sts=37824 dca=606413 dcm=1185 dcs=66718 icm=2 ics=80 mds=0
+PROF op=54 kind=RESHAPE macs=0 instret=22 cycles=338 bpw=0 lds=0 sts=0 dca=11 dcm=3 dcs=159 icm=1 ics=40 mds=0
+PROF op=55 kind=ADD macs=0 instret=5669106 cycles=6399193 bpw=235103 lds=37825 sts=37824 dca=795533 dcm=1188 dcs=70438 icm=2 ics=80 mds=0
+PROF op=56 kind=FULLY_CONNECTED macs=29048832 instret=241056823 cycles=291035046 bpw=564518 lds=198 sts=151296 dca=60216024 dcm=485022 dcs=19497365 icm=2 ics=80 mds=0
+PROF op=57 kind=GELU macs=0 instret=1059106 cycles=1638796 bpw=2 lds=151296 sts=0 dca=453899 dcm=4739 dcs=277052 icm=2 ics=117 mds=0
+PROF op=58 kind=FULLY_CONNECTED macs=29048832 instret=234566967 cycles=282492388 bpw=132582 lds=198 sts=37824 dca=58627416 dcm=462689 dcs=18535263 icm=2 ics=80 mds=0
+PROF op=59 kind=ADD macs=0 instret=5658433 cycles=6430505 bpw=245776 lds=37825 sts=37824 dca=795533 dcm=1782 dcs=91118 icm=1 ics=78 mds=0
+TOTAL instret=1443675557 cycles=1880250459
+CHECK t188 n=37824 mismatches=0 max_diff=0 top1=21 golden_top1=21
+RESULT PASS
+/home/course/ee645519/cvw/examples/C/imc/blk_b0 succeeded.  Brilliant!!!
+SUCCESS! All tests ran without failures.
+$finish called from file "/home/course/ee645519/cvw/testbench/testbench.sv", line 380.
+$finish at simulation time          18841029910
+           V C S   S i m u l a t i o n   R e p o r t 
+Time: 18841029910
+CPU Time:  83901.550 seconds;       Data structure size:  16.4Mb
+Wed Dec 16 19:35:44 2026
+run_vcs run Config=rv64imc_mem tests=blk_b0 lockstep=False args='+ElfFile=/home/course/ee645519/cvw/examples/C/imc/blk_b0' params='' define=''

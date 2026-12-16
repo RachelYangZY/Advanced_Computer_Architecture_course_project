@@ -109,7 +109,8 @@ use SRAM macros).
 ### 2.3 Cycles and stalls (RTL, realistic memory, one-block estimate)
 | Version | Cycles | Instructions | CPI | D$ miss | mispredict | load-use | mul/xrq use | other |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| B0 | *running* | 12,705 M | | | | | | |
+| B0 | 15,826.9 M | 12,704.2 M | 1.25 | 5.0% | 5.9% | 0.2% | 0.1% | 8.5% |
+| B1 | 7,559.3 M | 6,584.8 M | 1.15 | 5.9% | 1.6% | 0.3% | 0.0% | 4.9% |
 | X1 | 2,365.3 M | 1,696.8 M | 1.39 | 18.9% | 4.4% | 0.8% | 0.3% | 3.3% |
 | B2 | 1,926.2 M | 1,293.1 M | 1.49 | 23.2% | 4.1% | 1.0% | 0.5% | 3.7% |
 | X3 | 1,787.0 M | 1,159.7 M | 1.54 | 25.0% | 4.4% | 1.1% | 0.6% | 3.7% |
@@ -147,7 +148,8 @@ Instruction counts are Spike, whole model.
 - **Solution.** Compute a 2-row x 4-channel block of outputs per inner loop, so each loaded activation is used 4
   times and each weight twice. Fold the zero points into the bias.
 - **Implementation.** `src/gen/gemm_core.h` (scalar path), `src/gen/ops_opt.c`.
-- **Improvement.** Instructions 12,705 M -> 6,585 M (1.93x). Cycles: *running*.
+- **Improvement.** Instructions 12,705 M -> 6,585 M (1.93x). Cycles 15,826.9 M -> **7,559.3 M (2.09x)**; B0 also loses
+  19% of its BATCH_MATMUL cycles to mispredicted branches, which the blocked loop removes.
 
 ### 3.2 X1: xqmac8 and xrequant (hardware)
 - **Bottleneck.** After B1, FULLY_CONNECTED + BATCH_MATMUL are still 84.5% of instructions, and each MAC costs
@@ -157,7 +159,8 @@ Instruction counts are Spike, whole model.
 - **Implementation.** `src/ieu/xqmac8.sv`, `src/mdu/xrequant.sv` (fork); `gemm_core.h` (`GEMM_XQMAC8`). See
   `results/rtl/stage2.md`, `stage3.md`.
 - **Improvement.** Instructions 6,585 M -> 1,696 M (3.88x). One FC tile in RTL: 49,192 -> 6,718 cycles (7.3x). Area +3.3%
-  (xqmac8) and +11.1% (xrequant). Cycles: **2,365.3 M** (B1: *running*).
+  (xqmac8) and +11.1% (xrequant). Cycles 7,559.3 M -> **2,365.3 M (3.20x)**. The D-cache stall cycles stay at
+  444-447 M from B1 on, so their share grows from 5.9% (B1) to 18.9% (X1).
 
 ### 3.3 B2: elementwise fast path (software)
 - **Bottleneck.** With the GEMMs 4x faster, the elementwise ops (ADD, MUL, SQUARED_DIFFERENCE) became 34% of X1's
@@ -391,20 +394,19 @@ The remaining cycles, largest first:
 5. **SOFTMAX (11.9%) and the elementwise ops (10.4%)**, now a fifth of the model.
 
 ## 4. Summary
-| Version | Type | Instructions (Spike) | Cycles (RTL, realistic memory) | CPI | Cycle speedup vs X1 | Change |
+| Version | Type | Instructions (Spike) | Cycles (RTL, realistic memory) | CPI | Cycle speedup vs B0 | Change |
 |---|---|---:|---:|---:|---:|---|
-| B0 | reference | 12,705 M | *running* | | | |
-| B1 | software | 6,585 M | *running* | | | register-blocked scalar GEMM |
-| X1 | hardware | 1,696 M | 2,365.3 M | 1.39 | 1.00x | xqmac8, xrequant |
-| B2 | software | 1,293 M | 1,926.2 M | 1.49 | 1.23x | elementwise fast path |
-| X3 (on X4 core) | hardware | 1,159 M | 1,787.0 M | 1.54 | 1.32x | ldpi, pointer forwarding |
-| B5 | software | 808 M | 1,346.2 M | 1.67 | 1.76x | non-GEMM kernels |
-| B6 | software | 789 M | 1,009.2 M | 1.28 | 2.34x | cache tiling |
-| X7 | hardware | 589 M | 874.3 M | 1.49 | 2.71x | 16 internal accumulators |
-| B8 | software | 521 M | 749.6 M | 1.44 | 3.16x | BMM on accumulators, leaner requantization |
+| B0 | reference | 12,705 M | 15,826.9 M | 1.25 | 1.00x | |
+| B1 | software | 6,585 M | 7,559.3 M | 1.15 | 2.09x | register-blocked scalar GEMM |
+| X1 | hardware | 1,696 M | 2,365.3 M | 1.39 | 6.69x | xqmac8, xrequant |
+| B2 | software | 1,293 M | 1,926.2 M | 1.49 | 8.22x | elementwise fast path |
+| X3 (on X4 core) | hardware | 1,159 M | 1,787.0 M | 1.54 | 8.86x | ldpi, pointer forwarding |
+| B5 | software | 808 M | 1,346.2 M | 1.67 | 11.76x | non-GEMM kernels |
+| B6 | software | 789 M | 1,009.2 M | 1.28 | 15.68x | cache tiling |
+| X7 | hardware | 589 M | 874.3 M | 1.49 | 18.10x | 16 internal accumulators |
+| B8 | software | 521 M | 749.6 M | 1.44 | 21.11x | BMM on accumulators, leaner requantization |
 
-At 550 MHz, B8 runs one inference in 1.36 s on the realistic memory system (B5: 2.45 s). The B0 column will be
-filled when its RTL run finishes (the B0 block program is over 1 G cycles, more than 20 h on ws24).
+At 550 MHz one inference takes 28.8 s for B0 and 1.36 s for B8 on the realistic memory system.
 
 Core area (DC, SAED32, 550 MHz, no caches): base 140,544 um^2; X1 164,747 (+17.2%); X4 173,521 (+23.5%);
 X7 180,773 (+28.6%). All meet 550 MHz.
