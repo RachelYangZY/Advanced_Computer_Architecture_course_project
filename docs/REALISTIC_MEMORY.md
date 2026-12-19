@@ -91,8 +91,9 @@ faster: 53% of X1's instructions (section 3.3).
 | X1 (+ xqmac8, xrequant) | 164,747 | 1.789 ns | 0.000 ns | xqmac8 product register (`prodM`) |
 | X4 (+ ldpi, forwarding) | 173,521 | 1.791 ns | -0.002 ns | multiplier partial-product register (`PP1M`) |
 | X7 (+ 16 accumulators) | 180,773 | 1.788 ns | 0.000 ns | multiplier partial-product register (`PP1M`) |
+| X9 (+ stream D$ prefetch) | 180,773 | 1.788 ns | 0.000 ns | same as X7 (`qor_x9.rep`) |
 
-All four critical paths have the same structure. The netlist is flattened, so this is read off the cell types and
+All five critical paths have the same structure. The netlist is flattened, so this is read off the cell types and
 net names in `results/rtl/synth/timing_*.rep`:
 1. a register-number compare (XNOR into NAND4) in the forwarding logic,
 2. a large buffer (fanout 37) driving the operand-forwarding mux (AO222),
@@ -393,6 +394,33 @@ The remaining cycles, largest first:
    by the next instruction (2.7%; e.g. each `xqmrd` result is stored at once).
 5. **SOFTMAX (11.9%) and the elementwise ops (10.4%)**, now a fifth of the model.
 
+### 3.11 X9: multi-stream next-line D$ prefetch (hardware)
+- **Bottleneck.** After B8, D$ miss stalls are 17.4% of cycles (130.8 M), mostly sequential FC/BMM streams.
+- **Idea.** Eight hardware streams (one per GEMM pointer) prefetch line L+1 into the D$ while the CPU runs, using the
+  shared AHB fill path. Details: `docs/EXT_PREFETCH.md`. Fork branch `x9-dstream`.
+- **Correctness.** Non-blocking (the CPU keeps running during a prefetch) is bit-exact on `stage9_xacc`, head and
+  blk with the `+define+X9CHECK` testbench checkers on and zero reports (fill vs RAM, duplicate line, multi-way hit,
+  shadow-memory load check). The earlier blk livelock was a false miss: PREFETCH_CHECK kept the prefetch set on the
+  SRAM address, so a load/store that entered M during CHECK saw the wrong set's tags when CHECK skipped back to
+  ACCESS, missed on a resident line, and filled a duplicate copy (stack line, then a bad return address -> PC 0).
+  CHECK now reads NextSet (fork `4d48ffa`). See `docs/EXT_PREFETCH.md`.
+- **Cycles (one-block estimate, same B8 binaries).**
+
+  | | B8 (X7 core) | X9 blocking | X9 non-blocking | |
+  |---|---:|---:|---:|---:|
+  | Whole-model cycles | 749.6 M | 771.1 M | **744.3 M** | 1.007x vs B8 |
+  | D$ miss count (dcm) | 2.66 M | 1.64 M | 1.76 M | |
+  | D$ stall cycles (dcs) | 130.8 M | 152.3 M | 125.5 M | |
+  | CPI | 1.44 | 1.48 | 1.43 | |
+
+  Blocking prefetch cuts misses but the pipe waits on every prefetch, so stalls rise. Non-blocking hides part of
+  the latency: misses fall 34% and stall cycles 4%. The gain is small because the 8-beat bus fill (about 37 cycles)
+  is longer than the work between line crossings, so most demand loads still wait on an in-flight prefetch.
+- **Cost.** DC area 180,773 um^2 (same as X7 within rounding), critical path 1.788 ns at 550 MHz (`qor_x9.rep`,
+  synthesized from the blocking version; the non-blocking fix only changes the cache's address-select terms).
+- **Verdict.** Non-blocking X9 is the new peak at 744.3 M cycles (21.26x vs B0), but only 0.7% better than B8.
+  Hiding more latency needs prefetching further ahead (L+2 or more) or a fill that does not block demand hits.
+
 ## 4. Summary
 | Version | Type | Instructions (Spike) | Cycles (RTL, realistic memory) | CPI | Cycle speedup vs B0 | Change |
 |---|---|---:|---:|---:|---:|---|
@@ -405,11 +433,13 @@ The remaining cycles, largest first:
 | B6 | software | 789 M | 1,009.2 M | 1.28 | 15.68x | cache tiling |
 | X7 | hardware | 589 M | 874.3 M | 1.49 | 18.10x | 16 internal accumulators |
 | B8 | software | 521 M | 749.6 M | 1.44 | 21.11x | BMM on accumulators, leaner requantization |
+| X9 (blocking) | hardware | 521 M | 771.1 M | 1.48 | 20.52x | 8-stream D$ prefetch, pipe waits on each fill |
+| X9 (non-blocking) | hardware | 521 M | **744.3 M** | 1.43 | **21.26x** | same prefetcher, CPU runs during fills |
 
-At 550 MHz one inference takes 28.8 s for B0 and 1.36 s for B8 on the realistic memory system.
+At 550 MHz one inference takes 28.8 s for B0 and 1.35 s for X9 (non-blocking) on the realistic memory system.
 
 Core area (DC, SAED32, 550 MHz, no caches): base 140,544 um^2; X1 164,747 (+17.2%); X4 173,521 (+23.5%);
-X7 180,773 (+28.6%). All meet 550 MHz.
+X7 / X9 180,773 (+28.6%). All meet 550 MHz.
 
 ## 5. Reproducing
 ```
@@ -432,4 +462,12 @@ CFG=X7 scripts/run/tile_sweep.sh 4096 8192 12288
 # X7 RTL test and synthesis
 build/w.sh run rv64imc_mem rv64imc_xacc_f stage9_xacc xacc_stage9
 build/w.sh synth rv64imc_syn_x7 550 synth_x7
+# X9 (branch x9-dstream): directed test + B8 on non-blocking prefetch; synth
+# (add --define +define+X9CHECK to the compile for the fill/duplicate/shadow-memory checkers)
+build/w.sh checkout x9-dstream
+build/w.sh compile rv64imc_mem rv64imc_dstream_f --fast
+build/w.sh run rv64imc_mem rv64imc_dstream_f stage9_xacc dstream_stage9
+build/w.sh run rv64imc_mem rv64imc_dstream_f blk_b8 dstream_blk_b8
+build/w.sh run rv64imc_mem rv64imc_dstream_f head_b8 dstream_head_b8
+build/w.sh synth rv64imc_syn_x9 550 synth_x9
 ```

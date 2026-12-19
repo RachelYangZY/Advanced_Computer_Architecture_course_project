@@ -1,0 +1,20 @@
+Chronologic VCS simulator copyright 1991-2022
+Contains Synopsys proprietary information.
+Compiler version T-2022.06_Full64; Runtime version T-2022.06_Full64;  Dec 19 17:36 2026
+"/home/course/ee645519/cvw/testbench/common/riscvassertions_wally.sv", 34: testbench.riscvassertions_wally.unnamed$$_18: started at 0s failed at 0s
+	Offending '(64'b0000000000000000000000000000000000000000111111111111111111111111 >= 64'h0000000007ffffff)'
+Warning: "/home/course/ee645519/cvw/testbench/common/riscvassertions_wally.sv", 34: testbench.riscvassertions_wally.unnamed$$_18: at time 0
+Some regression tests will fail if UNCORE_RAM_RANGE is less than 64'h07FFFFFF
+Running 1 test
+rand_fail=0 clear_fail=0 wrap_fail=0 near_fail=0 false_fail=0 squash_fail=0 gemm_fail=0
+warm cycles: 200 xqmacc 203; gemm_nt_4rows 4x16x192 (96 inner iterations) 3199
+PASS
+/home/course/ee645519/cvw/examples/C/imc/stage9_xacc succeeded.  Brilliant!!!
+SUCCESS! All tests ran without failures.
+$finish called from file "/home/course/ee645519/cvw/testbench/testbench.sv", line 380.
+$finish at simulation time              4781810
+           V C S   S i m u l a t i o n   R e p o r t 
+Time: 4781810
+CPU Time:     17.080 seconds;       Data structure size:  16.4Mb
+Sat Dec 19 17:37:15 2026
+run_vcs run Config=rv64imc_mem tests=stage9_xacc lockstep=False args='+ElfFile=/home/course/ee645519/cvw/examples/C/imc/stage9_xacc' params='' define=''

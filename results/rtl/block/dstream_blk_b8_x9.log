@@ -1,0 +1,16 @@
+Chronologic VCS simulator copyright 1991-2022
+Contains Synopsys proprietary information.
+Compiler version T-2022.06_Full64; Runtime version T-2022.06_Full64;  Dec 19 15:20 2026
+"/home/course/ee645519/cvw/testbench/common/riscvassertions_wally.sv", 34: testbench.riscvassertions_wally.unnamed$$_18: started at 0s failed at 0s
+	Offending '(64'b0000000000000000000000000000000000000000111111111111111111111111 >= 64'h0000000007ffffff)'
+Warning: "/home/course/ee645519/cvw/testbench/common/riscvassertions_wally.sv", 34: testbench.riscvassertions_wally.unnamed$$_18: at time 0
+Some regression tests will fail if UNCORE_RAM_RANGE is less than 64'h07FFFFFF
+Running 1 test
+FAILURE: Watch Dog Time Out triggered. Instruction at PC 0000000000000000 trapped         100 times in a row; the core is livelocked in a recursive trap
+$finish called from file "/home/course/ee645519/cvw/testbench/common/watchdog.sv", line 75.
+$finish at simulation time            233975160
+           V C S   S i m u l a t i o n   R e p o r t 
+Time: 233975160
+CPU Time:    685.320 seconds;       Data structure size:  16.4Mb
+Sat Dec 19 15:32:16 2026
+run_vcs run Config=rv64imc_mem tests=blk_b8 lockstep=False args='+ElfFile=/home/course/ee645519/cvw/examples/C/imc/blk_b8' params='' define=''
