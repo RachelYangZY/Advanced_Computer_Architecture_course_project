@@ -1,231 +1,58 @@
-# Quantized DeiT-Tiny on bare-metal RV64IMC with packed INT8 MAC and requantization instructions
+# Quantized DeiT-Tiny on bare-metal RV64IMC
 
-Term project for Advanced Computer Architecture. We accelerate W8A8 DeiT-Tiny inference on an RV64IMC core
-(CV-Wally) with two custom instructions and evaluate them first on Spike (ISA level), then in CV-Wally RTL.
+Advanced Computer Architecture · [Report (PDF)](docs/report/main.pdf) · [LaTeX](docs/report/main.tex) · [Final slides](docs/report/slides.pdf) · [Reproduce](docs/REPRODUCE.md) · [Grading checklist](SUBMISSIONS.md) · [Requirements](docs/project-requirements.md)
 
-| Instruction | What it does |
-|---|---|
-| `xqmac8 rd, rs1, rs2` | `rd = sum(int8(rs1[i]) * int8(rs2[i]))` for 8 packed INT8 lanes: 8 MACs per instruction. `rd` is write-only; software adds the result to its running sum (one `add` per instruction). |
-| `xrequant rd, rs1, rs2` | Fused TFLite-exact requantization: saturating rounding doubling high multiply, rounding right shift, zero-point add, INT8 saturation. `rs1` = accumulator; `rs2` packs multiplier, zero point, shift and mode. `rd` is write-only. |
+We run all 648 operators of DeiT-Tiny (5.7 M parameters, 1.254 GMAC per image) with INT8 weights and activations, static buffers and no floating-point or vector hardware. We use **Spike for instruction counts** and **CV-Wally RTL for cycles and stalls**.
 
-Both live in the RISC-V custom-0 opcode space (`0x0b`, `funct7 = 0x2b`, `funct3` 0 / 1). Semantics and encoding:
-[`DESIGN.md`](DESIGN.md).
+## What changed performance?
 
-## Contents
+- **Scalar arithmetic and loads.** Fully connected layers, batched matrix multiplication and convolution account for 93% of baseline instructions. Register blocking (B1) cuts the [full-model count](results/model/profile.md) from 12.71 B to 6.58 B. The eight-lane signed dot product `xqmac8` (X1MAC) brings it to 1.85 B; fixed-point `xrequant` (X1) to 1.70 B. X1 reduces fully connected instructions **7.50× vs B1**.
+- **Data movement and accumulation.** Pre-increment loads, optimized non-GEMM kernels, cache tiling and 16 internal accumulators bring B8 to **521.2 M instructions**. On the X7 core, B8 takes an estimated **749.6 M cycles** versus **15,826.9 M** for B0.
+- **Memory stalls.** With the same B8 binaries, [X9 non-blocking prefetch](docs/EXT_PREFETCH.md) reduces estimated cycles to **744.3 M** (21.26× vs B0, only 0.7% fewer than B8). D-cache misses fall 34%, but stall cycles fall just 4%.
+- **Issue width.** [X10 limited dual issue](docs/EXT_DUAL_ISSUE.md) saves 200 cycles on 200 independent pairs. At `-O2` the aligned GEMM binary takes 3,998 cycles on X7 and 3,354 on X10. Pairing saves 644 cycles, but preparing the pairs costs 799 versus the stock 3,199-cycle tile. No X10 whole-model result is claimed.
+- **Hardware cost.** Hierarchical synthesis with both caches and 528 SAED32 SRAM macros estimates 437.2 MHz for the base, 407.7 MHz for X7 and 359.3 MHz for X10. X7 adds 1.57% total cell area (17.25% excluding macros). The separate flattened and retimed X7 meets 550 MHz. That is not the clock for all designs.
 
-1. [Status](#status)
-2. [Results](#results)
-3. [Workflow](#workflow)
-4. [Setup](#setup)
-5. [Running everything](#running-everything)
-6. [Tests and verification](#tests-and-verification)
-7. [Configurations](#configurations)
-8. [Limitations](#limitations)
-9. [Repository layout](#repository-layout)
+The cycle estimates use [VCS logs](results/rtl/block/) for the stem, one complete transformer block and the head: **stem + 12 × block 0 + head**. They are not full-model RTL runs or wall-clock speedups. [Method and bottlenecks](docs/REALISTIC_MEMORY.md) · [Synthesis scope and limitations](docs/SYNTH_CACHE_CAMPAIGN.md)
 
-## Status
+## Check the results
 
-| Stage | State |
-|---|---|
-| Model: DeiT-Tiny W8A8 (5.7 M params, 1.25 GMAC), converted to integer-only C by `tools/tflite2c` | Done, bit-exact vs TFLite on 3 inputs |
-| B0, B1, X1, X1MAC kernel libraries, full inference on Spike | Done |
-| `xqmac8`, `xrequant`: semantics, Spike implementation, directed + randomized verification | Done |
-| ISA-level metrics: instruction mix, memory instructions, MAC/instr, code size, custom-instruction use | Done |
-| CV-Wally RTL, synthesis (area, Fmax), cycle/CPI measurements | Planned |
-| X2 (extra extension chosen after profiling X1) | Not started (optional) |
-
-## Results
-
-Whole model, one inference of `sample.png`, 1,253,683,200 MACs, counted on Spike (`minstret`). All four
-configurations produce all 1000 logits identical to TFLite. Source: `results/model/profile.md`,
-`results/model/instr_mix.md`.
-
-| Config | Instructions | vs B0 | vs B1 | Instr / MAC | MAC / instr | (Load+store) / MAC | `.text` bytes |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| B0 | 12,598,660,515 | 1.00x | | 10.05 | 0.10 | 2.22 | 31,786 |
-| B1 | 6,478,403,747 | 1.94x | 1.00x | 5.17 | 0.19 | 0.94 | 34,192 |
-| **X1** | **1,522,226,359** | **8.28x** | **4.26x** | **1.22** | **0.82** | **0.28** | 34,214 |
-| X1MAC | 1,580,552,607 | 7.97x | 4.10x | 1.26 | 0.79 | 0.28 | 34,416 |
-
-- **Kernel level:** the shared GEMM core (`gemm_nt_rows`) goes from 5.39 G instructions (B1) to 0.49 G (X1), 11.0x.
-  All fully-connected ops: 8.60 G (B0) to 0.56 G (X1), 15.4x.
-- **Contribution of each instruction:** `xrequant` adds 3.7% on top of `xqmac8` (X1MAC to X1). Almost all of the gain is `xqmac8`.
-- **Custom-instruction use in X1:** 157.7 M `xqmac8` (10.3% of instructions), 6.0 M `xrequant` (0.4%).
-- **Multiplies:** 10.4% of B0 instructions and 19.8% of B1, but 1.1% of X1 (1.04 to 0.014 per MAC).
-- **Next bottleneck:** after X1, non-GEMM ops (ADD, MUL, SQUARED_DIFFERENCE, transpose, softmax, mean, ...) are 52% of
-  instructions. GEMM ops fall from 94% (B0) to 48% (X1).
-
-Project targets: at least 2x fewer instructions in a major GEMM/FC kernel (**11.0x**), at least 1.5x end to end
-(**8.28x**, in instruction count), output matches the reference (**bit-exact**).
-
-**These are instruction counts, not time.** Spike reports `mcycle == minstret`; cycles and CPI need CV-Wally.
-Details, per-op and per-block tables, and the three largest bottlenecks for each configuration are in
-[`EXPERIMENTS.md`](EXPERIMENTS.md) and `results/model/`. Figures: `docs/figures/` (`instr_breakdown.png`, `model_map.png`).
-
-## Workflow
-
-```text
-.tflite --(tflite_ir.py, gen_model.py)--> bare-metal C --(build_model.sh)--> model.elf --(Spike)--> counts + logits
-  |                                         weights.c, model.c,        one ELF per config      xqmac8 plugin loaded
-  |                                         model_io.c (golden I/O)    B0 / B1 / X1 / X1MAC    with --extension=xqmac8
-  +--> TFLite interpreter --> golden tensors t*.bin
-```
-
-Three independent checks:
-
-| # | Check | Script |
-|---|---|---|
-| 1 | Generated C equals the TFLite interpreter on every tensor (host build) | `gen_check.sh` |
-| 2 | On Spike, all 1000 output logits equal the embedded TFLite golden values | `run_model.sh` |
-| 3 | Every executed custom instruction equals its C oracle (directed and random) | `verify_isa.sh` |
-
-B0, B1 and X1 share the same generated `model.c`. Only the kernel library linked at build time changes
-(`scripts/build/build_model.sh`):
-
-| Config | Kernel sources | Compile flags |
-|---|---|---|
-| B0 | `src/gen/ops_ref.c` | none |
-| B1 | `ops_ref.c` + `src/gen/ops_opt.c` | none |
-| X1 | `ops_ref.c` + `ops_opt.c` | `-DGEMM_XQMAC8 -DUSE_XREQUANT` |
-| X1MAC | `ops_ref.c` + `ops_opt.c` | `-DGEMM_XQMAC8` |
-
-X1 programs are run with `spike --isa=RV64IMC --extension=xqmac8 <elf>`.
-Generator details: [`docs/GENERATOR.md`](docs/GENERATOR.md).
-
-## Setup
-
-Scripts are written for **WSL Ubuntu**. Needed:
-
-- `riscv64-unknown-elf-gcc` (13.2 was used) and binutils on `PATH`
-- Spike (1.1.1-dev was used) installed at `~/riscv/bin/spike`, with its source tree at `~/riscv-isa-sim`
-  (the extension installer copies the plugin into that tree and builds it)
-- Python 3 and `virtualenv`; host `gcc`
-
-Model inputs (committed under `models/deit_tiny_patch16_224/`, together with the FP32 export, the source checkpoint and the reference outputs):
-
-```text
-models/deit_tiny_patch16_224/deit_tiny_w8a8_pilot.tflite   SHA-256 d7c2cba3f8f5758e1680dda194e3471790b3b1bf64f83ce30ad7d9922089de26
-models/deit_tiny_patch16_224/sample.png                    test image
-```
-
-The `.tflite` file is produced by `tools/model/export_deit_w8a8.py` from the pinned checkpoint
-(`litert-community/deit_tiny_patch16_224`, revision `d0677ea57e9dfe6ed8d083d871562435ae90420a`); see
-[`models/deit_tiny_patch16_224/README.md`](models/deit_tiny_patch16_224/README.md). Verify the hash before running anything:
+From the repository root, with Python 3.8+ alone:
 
 ```bash
-sha256sum models/deit_tiny_patch16_224/deit_tiny_w8a8_pilot.tflite
+python3 -B tools/analysis/check_submission.py
 ```
 
-One-time environment setup:
+Expect `PASS` after checking 10 Spike profiles, 22 RTL segments, X10 controls and cached synthesis. For a detailed breakdown of the last two model estimates:
 
 ```bash
-bash scripts/setup/setup_host_venv.sh          # ~/aca-venv: numpy 2.1.3, ai-edge-litert 2.2.0, matplotlib 3.11.2
-bash scripts/setup/install_xqmac8_spike.sh     # builds the Spike plugin -> ~/riscv/libcustomext.so
+python3 tools/analysis/block_estimate.py \
+  B8=results/rtl/block/xacc_blk_b8.log,results/rtl/block/xacc_head_b8.log \
+  X9=results/rtl/block/dstream_blk_b8_x9nb.log,results/rtl/block/dstream_head_b8_x9nb.log
 ```
 
-## Running everything
+The quantized model is included. The original benchmark image, ImageNet pixels, full CV-Wally fork and licensed EDA tools are **not** bundled. For an independent run, use the [deterministic gray input](docs/REPRODUCE.md#embed-a-test-input-and-golden-outputs). A clean checkout produced 523,670,479 B8 instructions and class 78 with zero mismatches. The archived original-image result is 521,223,023 and class 960.
 
-Run from anywhere inside the repo (the scripts `cd` to the root). In order:
+## Which scripts do I run?
 
-```bash
-bash scripts/run/gen_check.sh 0:648     # 1. generate C for all 648 ops, compare every tensor to TFLite (host)
-bash scripts/run/run_model.sh           # 2. generate, build and run B0 B1 X1 X1MAC on Spike; per-op counters
-bash scripts/run/instr_mix.sh           # 3. whole-model instruction mix and code size (spike -g PC histogram)
-bash scripts/run/verify_isa.sh          # 4. directed + randomized xqmac8 / xrequant tests
-```
+1. **Model generation, no simulation:** [export a checkpoint](docs/REPRODUCE.md#optional-checkpoint-export) only if replacing the supplied model. [Generate static C](docs/REPRODUCE.md#model-conversion) with `tools/tflite2c/gen_model.py`. `dump_ref_tensors.py` creates the golden data on the host.
+2. **Verification on the host:** [compare generated C with LiteRT](docs/REPRODUCE.md#host-verification) using `scripts/run/gen_check.sh`. This does not invoke Spike or VCS.
+3. **ISA simulation:** [install the extension and run Spike](docs/REPRODUCE.md#spike-and-the-custom-isa). `scripts/build/build_model.sh` only builds; `scripts/run/run_model.sh` generates, builds **and** simulates.
+4. **RTL simulation:** [build the test programs](docs/REPRODUCE.md#build-in-core-tests-and-model-segments) using `scripts/rtl/`. The block builder also runs Spike. Launch [VCS on the fork](docs/REPRODUCE.md#cv-wally-and-vcs) for actual cycles. `scripts/ws/` is optional workstation automation.
+5. **Synthesis, no inference:** [prepare and run Design Compiler](scripts/synth/README.md) with `scripts/synth/cache.sh` for area and timing. [Replay saved logs](docs/REPRODUCE.md#saved-logs) with `tools/analysis/` without any EDA license.
 
-Expected output:
+## Submission guide
 
-| Step | You should see |
-|---|---|
-| 1 | 0 mismatching tensors, in both no-reuse and reuse modes |
-| 2 | `RESULT PASS` and `TOTAL instret=` B0 12598660515, B1 6478403747, X1 1522226359, X1MAC 1580552607 |
-| 3 | `results/model/instr_mix.md` rewritten; totals within 0.3% of step 2 (the histogram also counts `main`) |
-| 4 | three seeds, each `failures=0` and `RESULT PASS` |
+1. **Bare-metal workload:** [integer kernels and driver](src/gen/), [startup and linker scripts](src/startup/), [build configurations](scripts/build/build_model.sh).
+2. **Model and conversion:** [W8A8 pilot](models/deit_tiny_patch16_224/deit_tiny_w8a8_pilot.tflite), [checkpoint and license](models/deit_tiny_patch16_224/), [export](tools/model/export_deit_w8a8.py), [TFLite-to-C generator](tools/tflite2c/) and [generator notes](docs/GENERATOR.md).
+3. **Custom ISA:** [design and encoding](DESIGN.md), [Spike implementation](src/spike_ext/xqmac8_spike.cc), [C oracles](src/kernels/). `xqmac8` writes a dot product, not a running sum; [X7](docs/EXT_XACC.md) adds `xqmacc` and read-and-clear `xqmrd`. [`ldpi`](docs/EXT_POSTINC.md) updates the pointer before loading.
+4. **CV-Wally:** [external RTL fork](https://github.com/RachelYangZY/cvw) with [pinned revisions and build commands](docs/REPRODUCE.md#cv-wally-and-vcs); [local patches](rtl/patches/) cover earlier stages through X4.
+5. **Verification:** [host tests](tests/), [ISA](results/isa_verify.log) and [load](results/ldpi_verify.log) checks, [RTL testbenches](rtl/tb/), [in-core tests](src/rtl_tests/). On the [1,000-image validation subset](results/accuracy.md), B0/B1 host logits match INT8 LiteRT exactly; top-1 is 65.7% vs 70.7% for FP32.
+6. **Benchmarks:** [Spike and host runners](scripts/run/), [RTL builders](scripts/rtl/) and [analysis scripts](tools/analysis/).
+7. **Measurements:** [instruction mix, code size and utilization](results/model/instr_mix.md), [operator profiles](results/model/profile.md), [FC tile cycles per stage](results/rtl/stage5.md), [realistic-memory logs](results/rtl/block/) and [DC reports](results/rtl/synth/).
+8. **Design space:** [optimization sequence and stall analysis](docs/REALISTIC_MEMORY.md), [prefetch](docs/EXT_PREFETCH.md), [dual issue](docs/EXT_DUAL_ISSUE.md) and [synthesis campaign](docs/SYNTH_CACHE_CAMPAIGN.md).
+9. **Presentation:** [final slides](docs/report/slides.pdf) · [Beamer source](docs/report/slides.tex) · [midterm slides](docs/presentation/Midterm%20Presentation%20for%20CompArch.pdf).
+10. **Report:** [paper](docs/report/main.pdf) · [source](docs/report/main.tex) · [AI usage](AI_USAGE.md).
 
-Outputs: `results/model/{B0,B1,X1,X1MAC}.log`, `results/model/profile.md`, `results/model/instr_mix.md`,
-`results/isa_verify.log`. Instruction counts are deterministic.
+### Earlier work
 
-Useful variants:
-
-```bash
-bash scripts/run/run_model.sh 0:648 B0 X1                 # only some configurations
-bash scripts/run/run_model.sh 8:60 X1                     # only an op range (here: block 0)
-REF_VARIANT=flip   bash scripts/run/gen_check.sh 0:648    # mirrored test input (also: invert)
-HOST_EXTRA=src/gen/ops_opt.c bash scripts/run/gen_check.sh 0:648   # check the B1 kernels on the host
-ISA_VERIFY_N=2000000 bash scripts/run/verify_isa.sh 1 2 3 4         # more random cases / seeds
-OPT=-O1 bash scripts/run/run_model.sh                     # different optimization level for all configs
-```
-
-Earlier, smaller experiments (single-operator tiles, the Block 0 MLP chain, synthetic GEMM) are recorded in
-`EXPERIMENTS.md` and rerun with `scripts/run/run_deit_op.sh <op>`, `run_all_deit_ops.sh` and `run_deit_fc1_configs.sh`.
-Note that those used B0 at `-O0`; the whole-model B0 is `-O2`, so the two sets of B0 numbers are not comparable.
-
-## Tests and verification
-
-| Test | Where | What it checks |
-|---|---|---|
-| `tests/test_xrequant_ref.c` | host, run by `verify_isa.sh` | `xrequant` oracle equals TFLite's fixed-point helpers over 20 M random and edge cases |
-| `src/workloads/isa_verify_main.c` | on Spike, run by `verify_isa.sh` | every executed `xqmac8` / `xrequant` equals its C oracle: 864 + 59,094 directed and 2 x 200,000 random per seed |
-| `tests/test_xqmac8.c` | host | `xqmac8` reference semantics |
-| `tests/test_xqmac8_encoding.c`, `tests/test_xrequant_encoding.c` | host | instruction encodings |
-| `tests/test_requantize.c`, `tests/test_int8_gemm.c` | host | scalar requantization and INT8 GEMM kernels |
-| `tests/xqmac8_smoke.S` | Spike | smallest possible end-to-end use of the instruction (`scripts/build/build_xqmac8_smoke.sh`) |
-
-Directed cases cover lane isolation, all lanes at -128 / 127, INT64 accumulator wraparound, `INT32_MIN x INT32_MIN`
-saturation, shifts 0..31, exact rounding ties, and zero-point and INT8 saturation extremes. A deliberately broken
-oracle is caught (1,575 failures), so the tests can fail. Last committed run: 459,958 checks per seed, seeds 1-3,
-0 failures (`results/isa_verify.log`).
-
-Run one host test by hand, for example:
-
-```bash
-gcc -std=c11 -Wall -Wextra -Werror -Isrc -Isrc/kernels src/kernels/xqmac8.c tests/test_xqmac8.c -o /tmp/test_xqmac8 && /tmp/test_xqmac8
-```
-
-Why both an oracle and a Spike plugin: the oracle (`src/kernels/xqmac8.c`, `xrequant_ref.h`) is plain C and defines
-the intended behaviour; `src/spike_ext/xqmac8_spike.cc` is the simulated hardware. They are written separately so
-one can catch bugs in the other. The same oracle can verify the RTL later. The final model output alone is not a
-sufficient test: an early `xrequant` that rounded once instead of twice changed 940 of 1000 logits while the top-1
-class stayed correct.
-
-## Configurations
-
-| ID | Meaning |
-|---|---|
-| B0 | RV64IMC, straightforward scalar kernels (`-O2`) |
-| B1 | RV64IMC, software-optimized kernels: zero points folded out of the inner loop, 2x4 register blocking, BMM operand packing, im2col for CONV |
-| X1 | B1 structure plus `xqmac8` dot products and `xrequant` requantization |
-| X1MAC | X1 with `xqmac8` only (exact software requantization), to separate the two instructions |
-
-B1 and X1 share source files, so the B1-to-X1 difference isolates the two instructions. Non-GEMM ops (LayerNorm
-pieces, ADD/MUL, softmax, GELU, transposes) use the same reference kernels in every configuration.
-
-## Limitations
-
-- **Instruction counts only.** No cycles, CPI, cache or stall behaviour, Fmax or area yet; those need CV-Wally RTL and synthesis.
-- **Model accuracy is not qualified.** The W8A8 model was calibrated on a single image. Our C matches the TFLite INT8 model
-  bit-exactly; how well that INT8 model matches the FP32 model on a validation set is not measured.
-- **B1 is a chosen baseline, not a proven optimum.** For example, packing two activations per `mul` is a possible further scalar step.
-- **Known approximations in the converter:** one empirical RSQRT calibration constant, and rare off-by-one at BATCH_MATMUL and
-  SOFTMAX rounding ties (none reach the logits). See `docs/GENERATOR.md`, "Findings".
-- Scripts target WSL Ubuntu with the toolchain and Spike paths listed under Setup.
-
-## Repository layout
-
-| Path | Contents |
-|---|---|
-| `src/gen/` | Generated-model kernels (`ops_ref.c` B0, `ops_opt.c` + `gemm_core.h` B1/X1), `tflite_math.h`, target driver `target_main.c` |
-| `src/kernels/` | ISA oracles, encodings and inline wrappers (`xqmac8*`, `xrequant*`), earlier hand-written INT8 kernels |
-| `src/spike_ext/` | `xqmac8_spike.cc`: Spike extension implementing both instructions |
-| `src/startup/`, `src/workloads/` | Startup code, linker scripts, earlier tile workloads, `isa_verify_main.c` |
-| `tools/` | Host Python: `tflite2c` (converter), `model` (export, inspection), `extract`, `analysis` |
-| `scripts/` | `setup`, `build`, `run` drivers |
-| `tests/` | Host-built unit tests and the Spike smoke test |
-| `models/` | Pinned model artifacts (W8A8 and FP32 `.tflite`, source checkpoint, sample image) and metadata |
-| `results/` | Committed measurement logs and tables |
-| `docs/` | Requirements, generator and layout docs, model summary, figures, presentation (`docs/presentation/`) |
-| `DESIGN.md`, `EXPERIMENTS.md`, `AI_USAGE.md` | Design decisions, experiment records, AI-assistance statement |
-
-More: [`docs/REPO_LAYOUT.md`](docs/REPO_LAYOUT.md), [`docs/GENERATOR.md`](docs/GENERATOR.md),
-[`docs/MODEL_SUMMARY.md`](docs/MODEL_SUMMARY.md).
+[Experiment notebook](EXPERIMENTS.md) · [pre-optimization profiles](results/model_pre_ew/) · [model summary](docs/MODEL_SUMMARY.md) · [project flow](docs/flow/project_flow.html) · [figures](docs/figures/). Early tile baselines, ideal-memory tests and older ISA snapshots use different builds or assumptions; use the logs above for the final comparisons.

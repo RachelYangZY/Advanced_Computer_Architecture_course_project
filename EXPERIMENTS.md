@@ -1,4 +1,13 @@
-## Reproducibility Record
+# Experiment notebook
+
+For the final submission, see the [runbook](docs/REPRODUCE.md), [Spike profiles](results/model/profile.md),
+[VCS analysis](docs/REALISTIC_MEMORY.md) and [matched synthesis campaign](docs/SYNTH_CACHE_CAMPAIGN.md).
+Replay the archived checks with `python3 -B tools/analysis/check_submission.py`.
+
+## Historical reproducibility record
+
+The following chronological notes include superseded model builds, temporary paths, pilot
+benchmarks and cache-disabled synthesis. Their numbers are not interchangeable with the final results.
 
 Use one row for every benchmark/configuration pair. Keep the input data and
 matrix shapes unchanged when comparing configurations.

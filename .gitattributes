@@ -1,0 +1,6 @@
+# Bash runners must work from Windows checkouts mounted by WSL.
+*.sh text eol=lf
+
+# Keep simulator/DC column padding in the original machine-generated evidence.
+results/rtl/runs/*.log whitespace=-blank-at-eol,-blank-at-eof
+results/rtl/synth/campaign/*.rep whitespace=-blank-at-eol,-blank-at-eof

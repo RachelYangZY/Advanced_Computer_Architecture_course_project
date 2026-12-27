@@ -1,0 +1,22 @@
+Chronologic VCS simulator copyright 1991-2022
+Contains Synopsys proprietary information.
+Compiler version T-2022.06_Full64; Runtime version T-2022.06_Full64;  Dec 23 12:38 2026
+"/home/course/ee645519/cvw/testbench/common/riscvassertions_wally.sv", 34: testbench.riscvassertions_wally.unnamed$$_18: started at 0s failed at 0s
+	Offending '(64'b0000000000000000000000000000000000000000111111111111111111111111 >= 64'h0000000007ffffff)'
+Warning: "/home/course/ee645519/cvw/testbench/common/riscvassertions_wally.sv", 34: testbench.riscvassertions_wally.unnamed$$_18: at time 0
+Some regression tests will fail if UNCORE_RAM_RANGE is less than 64'h07FFFFFF
+Running 1 test
+make: Warning: File '/home/course/ee645519/cvw/examples/C/imc/stage10_dual.memfile' has modification time 90 s in the future
+make: warning:  Clock skew detected.  Your build may be incomplete.
+indep_fail=0 dep_fail=0 burst_fail=0 odd_fail=0 squash_fail=0 stream_fail=0
+warm cycles: 200 indep_pair 1405; 200 dep_pair 1608; 200 xqmacc 809
+note: X10 expect indep~200-220 if pairs fire; dep>=indep; xqmacc~200PASS
+/home/course/ee645519/cvw/examples/C/imc/stage10_dual succeeded.  Brilliant!!!
+SUCCESS! All tests ran without failures.
+$finish called from file "/home/course/ee645519/cvw/testbench/testbench.sv", line 380.
+$finish at simulation time              1068710
+           V C S   S i m u l a t i o n   R e p o r t 
+Time: 1068710
+CPU Time:      3.670 seconds;       Data structure size:  16.4Mb
+Wed Dec 23 12:39:03 2026
+run_vcs run Config=rv64imc_mem tests=stage10_dual lockstep=False args='+ElfFile=/home/course/ee645519/cvw/examples/C/imc/stage10_dual' params='' define=''

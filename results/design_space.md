@@ -1,5 +1,9 @@
 # Design-space log
 
+This is a development snapshot. For the final comparisons see [cached RTL](../docs/REALISTIC_MEMORY.md)
+and [DC with SRAM](../docs/SYNTH_CACHE_CAMPAIGN.md). X9 and X10 are separate alternatives
+based on X7. Cache-disabled synthesis does not establish their cost.
+
 ## Versions
 One chain. A software change is B#, a hardware change is X#; the number is the cycle (measure the bottleneck, choose a plan, implement, verify, benchmark), and every version includes everything before it. Instruction counts are the full model on Spike; logits are bit-exact for all. Names are the `build_model.sh` / `run_model.sh` config names.
 

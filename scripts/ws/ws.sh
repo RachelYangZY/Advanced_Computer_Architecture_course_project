@@ -18,7 +18,8 @@
 #   ws.sh status                               background runs and the tail of their logs
 #   ws.sh progress                             per run: PROF lines printed so far, TOTAL and RESULT once done
 #   ws.sh fetch <tag> [local dir]              copy ~/runs/<tag>.* back (default results/rtl/runs)
-#   ws.sh synth <config> <MHz> [tag]           background DC synthesis of wallypipelinedcore (MAXOPT=1)
+#   ws.sh synth <config> <MHz> [tag] [MAXOPT] [USESRAM]
+#                                              background DC of wallypipelinedcore (defaults MAXOPT=1 USESRAM=0)
 set -euo pipefail
 H=ws24
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -48,10 +49,10 @@ echo "$f:r -- `grep -c ^PROF $f` ops done `grep -h ^TOTAL $f` `grep -h ^RESULT $
 end' ;;
   fetch)    d=${2:-results/rtl/runs}; mkdir -p "$d"; scp "$H:runs/$1.*" "$d/" 2>&1 | grep -v xhost || true ;;
   synth)
-    cfg=$1; f=$2; tag=${3:-synth_${1}_$2}
+    cfg=$1; f=$2; tag=${3:-synth_${1}_$2}; maxopt=${4:-1}; usesram=${5:-0}
     ssh -f -n $H "$E cd ~/cvw/synthDC; date > ~/runs/$tag.start; rm -f ~/runs/$tag.end; (nohup make synth DESIGN=wallypipelinedcore CONFIG=$cfg \
-      TECH=saed32psyn FREQ=$f USESRAM=0 MAXOPT=1 AUTOUNGROUP=0 SAIFPOWER=0 > ~/runs/$tag.log < /dev/null; date > ~/runs/$tag.end) < /dev/null >& /dev/null &" \
+      TECH=saed32psyn FREQ=$f USESRAM=$usesram MAXOPT=$maxopt AUTOUNGROUP=0 SAIFPOWER=0 > ~/runs/$tag.log < /dev/null; date > ~/runs/$tag.end) < /dev/null >& /dev/null &" \
       > /dev/null 2>&1
-    echo "started $tag on $H" ;;
+    echo "started $tag on $H (MAXOPT=$maxopt USESRAM=$usesram)" ;;
   *) echo "unknown command $cmd"; exit 1 ;;
 esac

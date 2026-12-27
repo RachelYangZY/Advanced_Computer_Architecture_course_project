@@ -1,8 +1,17 @@
-## Configuration Comparison
+# Final architecture and earlier design notes
 
-All performance claims use the same benchmark input, matrix shapes, model data,
-compiler settings, and measurement method. Configurations are kept separate so
-an earlier result can be rerun after later changes.
+The [paper](docs/report/main.pdf) and [configuration guide](docs/REPRODUCE.md) describe the final
+builds. B0 and B1 use scalar RV64IMC. X1MAC adds only `xqmac8`, X1 adds `xrequant`.
+These have two source operands and a write-only integer destination. The later extensions are
+[`ldpi` and forwarding](docs/EXT_POSTINC.md), [X7 accumulators](docs/EXT_XACC.md),
+and two **alternative** X7 derivatives: [X9](docs/EXT_PREFETCH.md) and [X10](docs/EXT_DUAL_ISSUE.md).
+See [final memory and performance analysis](docs/REALISTIC_MEMORY.md) for the hardware/software mapping.
+
+## Original plan and pilot experiments
+
+The early X2 designation, build directories, and single-shift tile examples below describe development
+history. For the implemented rounding behavior use [Xrequant semantics](#xrequant-semantics),
+not the pilot formula. Different studies used different memory systems and compiler settings.
 
 | ID | Processor/software configuration | Required status |
 |---|---|---|

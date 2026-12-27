@@ -1,6 +1,6 @@
 # Extension X9: multi-stream next-line D-cache prefetch
 
-Status: **RTL complete and verified on fork branch `x9-dstream` (`4d48ffa`).** Non-blocking prefetch (the CPU keeps running during a fill) is bit-exact on `stage9_xacc`, head_b8 and blk_b8, with the testbench checkers (`+define+X9CHECK`) reporting nothing. Whole-model estimate **744.3 M cycles**, the new peak, but only 0.7% better than B8 (749.6 M). See `docs/REALISTIC_MEMORY.md` §3.11.
+**Non-blocking prefetch reduced estimated model cycles by 0.7%** (749.6 M → 744.3 M). This is a cycle comparison, not a measured wall-clock or performance/area win. On fork branch `x9-dstream` (`4d48ffa`), `stage9_xacc`, `head_b8` and `blk_b8` passed their reference checks with no `+define+X9CHECK` reports. See [realistic memory §3.11](REALISTIC_MEMORY.md#311-x9-multi-stream-next-line-d-prefetch-hardware).
 
 Motivation: after B8, 17.4% of cycles (131 M) are D-cache miss stalls on sequential streams (§3.10).
 
@@ -28,7 +28,7 @@ A single next-line tracker thrashes under eight interleaved streams, so the desi
 | `src/ebu/buscachefsm.sv` | `BeatCntReset` on Flush; no capture while Flush |
 | `testbench/testbench.sv` | `X9CHECK` checkers (debug only, off by default) |
 
-Parameters: `DSTREAM_SUPPORTED` (1 in `rv64imc_mem`, `rv64imc_syn_x9`), `DSTREAM_STREAMS=8`.
+Parameters: `DSTREAM_SUPPORTED=1`, `DSTREAM_STREAMS=8` in the `rv64imc_mem` experiment. The enable bit alone is insufficient: D$ must be present.
 
 ### Correctness fixes that were required
 1. Register prefetch address at issue (no mid-fill retarget).
@@ -57,9 +57,23 @@ None. B8 binaries run unchanged.
 | D$ misses (dcm) | 2.66 M | 1.64 M | 1.76 M |
 | D$ stall cycles (dcs) | 130.8 M | 152.3 M | 125.5 M |
 
-Blocking cuts misses but the pipe waits for every prefetch fill, including useless ones, so stalls rise. Non-blocking hides part of the latency (stalls −4%). Most of the miss reduction does not turn into saved cycles: the 8-beat fill (about 37 cycles) takes longer than the loop takes to reach line L+1, so the demand load usually waits on the in-flight prefetch instead of a fresh miss.
+Blocking reduces demand misses but makes the pipe wait for every prefetch fill, so stalls rise. Non-blocking cuts demand misses by about 34%, yet D$ stall cycles fall only 4%. The shared fill path explains why fewer misses need not translate into proportional savings: a demand access arriving during an 8-beat fill (about 37 cycles) can wait even if it eventually hits. These counters do not identify how often that happens.
 
-Synthesis (`rv64imc_syn_x9`, SAED32, 550 MHz, no caches): area **180,773 um²** (same as X7 within rounding), critical path **1.788 ns**, slack ~0. Reports: `results/rtl/synth/qor_x9.rep`. Synthesized from the blocking version; fix 7 only changes the cache's address-select terms.
+### Measurement limits and hardware cost
+- **Coverage proxy:** `1 − dcm_prefetch / dcm_B8` measures net demand-miss reduction. It is not a count of useful prefetched lines; eviction and timing can change the set of misses.
+- **Accuracy and additional traffic:** the saved `MODEL_HPM` logs do not count issued prefetch fills, first demand uses of prefetched lines, or total bus beats. The [project requirements](project-requirements.md) call for these metrics; neither useful fills / issued fills nor extra traffic relative to B8 can be recovered from `dcm` and `dcs` alone.
+- **Synthesis:** reject the cache-disabled `rv64imc_syn_x9` result (`results/rtl/synth/qor_x9.rep`). The D$ and therefore the prefetcher were **omitted**, so similarity to X7 says nothing about prefetch cost. The cache-disabled X10 result is also invalid for dual issue: without the I$ peek its issue gate was tied low. See [the cached SRAM campaign](SYNTH_CACHE_CAMPAIGN.md) for Dec 28 X9 synthesis status. Do not substitute X7 area or frequency.
+
+### Reproduce from local logs
+`blk_b8` includes the stem and block 0. The estimator counts the stem once, block 0 twelve times and the head once. The `_x9nb` logs are the corrected non-blocking runs; the older `_x9` logs are not inputs. See [RTL setup](REALISTIC_MEMORY.md#5-reproducing) to rerun the binaries.
+
+```bash
+d=results/rtl/block
+python3 tools/analysis/block_estimate.py \
+  B8="$d/xacc_blk_b8.log,$d/xacc_head_b8.log" \
+  blocking="$d/dstream_blk_b8_blk.log,$d/dstream_head_b8_blk.log" \
+  nonblocking="$d/dstream_blk_b8_x9nb.log,$d/dstream_head_b8_x9nb.log"
+```
 
 ## Residual
 - Uncached loads/stores issued while a prefetch is fetching are not held back (`SuppressBusStallForPrefetch` only checks cacheable requests). B8 never does this, but it should be fixed before general use.

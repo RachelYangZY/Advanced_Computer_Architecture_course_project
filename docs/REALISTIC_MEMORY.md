@@ -1,10 +1,9 @@
 # DeiT-Tiny on CV-Wally with a realistic memory system
 
-Earlier stages were ranked by Spike instruction counts on a core with an ideal memory (an 8 MB DTIM read in one cycle).
-That memory cannot be built: real DTIMs are 4-64 KB, and 8 MB of SRAM is tens of mm^2 and cannot be read in one 1.8 ns
-cycle. The ideal memory also hid the effect we most need to see: X3/X4 retired 1.12x fewer instructions than X1 but ran
-only 1.009x fewer cycles on a tile. This page re-measures every version on a realistic memory system, in RTL, and
-ranks the next optimizations by what the measurements say is the bottleneck.
+Spike measures dynamic instructions, not CV-Wally cycles. The earlier RTL tile tests used an idealized
+single-cycle memory. Neither captures the cost of moving model data through real caches. This page uses
+cached RTL to estimate model cycles through X9 and evaluates X10 separately on directed tests and a GEMM tile.
+Hardware costs come from Design Compiler, not the RTL simulator.
 
 Structure: [1. Method](#1-method) - [2. Baseline analysis](#2-baseline-analysis) -
 [3. Optimizations](#3-optimizations) - [4. Summary](#4-summary) - [5. Reproducing](#5-reproducing).
@@ -14,7 +13,7 @@ Structure: [1. Method](#1-method) - [2. Baseline analysis](#2-baseline-analysis)
 ### 1.1 Memory system (CV-Wally config `rv64imc_mem`)
 | Part | Setting | Why |
 |---|---|---|
-| Core | RV64IMC + xqmac8 + xrequant + ldpi with pointer forwarding (the X4 core) | superset: every software version runs on the same core |
+| Core | RV64IMC + xqmac8 + xrequant + ldpi with pointer forwarding (X4) through B6 | X7/B8 use the X7 core; X9 and X10 are separate derivatives of X7 |
 | I-cache | 16 KB, 4-way, 64-byte lines | Wally's standard L1 size |
 | D-cache | 16 KB, 4-way, 64-byte lines, write-back | Wally's standard L1 size |
 | DTIM / IROM | none | |
@@ -48,14 +47,17 @@ Validation on Spike, where the full model was also run (`tools/analysis/block_es
 | B2 | 1,292,714,982 | 1,293,076,001 | +0.028% | 0.26% |
 | X3 | 1,159,351,569 | 1,159,712,588 | +0.031% | 0.29% |
 | B5 | 808,178,098 | 806,232,008 | -0.24% | 3.5% |
+| B6 | 789,093,143 | 787,147,010 | -0.247% | 3.59% |
+| X7 | 589,437,979 | 587,491,846 | -0.330% | 4.81% |
+| B8 | 521,223,023 | 519,276,600 | -0.373% | 5.46% |
 
-B5's blocks differ more because its softmax builds a per-row table whose length depends on the data. Cache behavior is
-also the same in every block (same shapes and buffer layout), so the method carries over to cycles.
-On RTL, retired instructions match Spike to within about 300 per program (the counter reads).
+From B5 onward, softmax builds a per-row table whose length depends on the data. Repeated shapes and buffer
+layouts motivate the cycle estimate, but the Spike error bounds neither cache variation nor RTL cycle error.
+RTL CPI uses the estimated RTL `instret`, including instrumentation (B8: 519,288,290), not full-model Spike `instret`.
 
 ### 1.3 Stall breakdown
-With `-DMODEL_HPM`, the program reads 9 HPM counters at every op boundary. Each cycle is either an instruction
-retiring or one of these stalls:
+With `-DMODEL_HPM`, the program reads 9 HPM counters at every op boundary. We estimate the breakdown below
+for the single-issue runs. Events can overlap; the remainder is not an independent stall counter.
 
 | Column | Counter | Meaning |
 |---|---|---|
@@ -84,28 +86,49 @@ retiring or one of these stalls:
 optimizations went into the GEMM inner loop (B1, X1). The non-GEMM ops are small in B0 and grow in share as GEMMs get
 faster: 53% of X1's instructions (section 3.3).
 
-### 2.2 Critical path (Design Compiler, SAED32 RVT, 550 MHz target, core without caches, flattened, `MAXOPT=1`)
+### 2.2 Hardware cost (Design Compiler, SAED32 RVT, 550 MHz target)
+
+**Cached comparison for submission.** The [Dec 25 campaign](SYNTH_CACHE_CAMPAIGN.md) includes I$ and D$
+with SAED SRAM macros. Use `Cell Area`, critical path and slack from `results/rtl/synth/campaign/qor_<tag>.rep`
+and slack-derived Fmax from `fmax_<tag>.rep`. Cell area is not routed die area. Logic is cell area minus the
+common 2,410,521.54 µm² of macros, rounded after subtraction.
+
+| Tag | MAXOPT | Cell area (µm²) | Logic (µm²) | Path (ns) | Slack (ns) | Fmax (MHz) |
+|---|---:|---:|---:|---:|---:|---:|
+| `base_cache_nopt` | 0 | 2,652,238 | 241,717 | 2.260 | −0.469 | 437.2 |
+| `x7_cache_nopt` | 0 | 2,693,925 | 283,403 | 2.415 | −0.634 | 407.7 |
+| `x10_cache_nopt` | 0 | 2,701,938 | 291,416 | 2.759 | −0.965 | 359.3 |
+| `x7_cache_opt` | 1 | 2,696,872 | 286,351 | 1.789 | +0.000 | 550.0 |
+
+At `MAXOPT=0` (no flatten/retime), X7 adds 41,686 µm² over base (+1.57% total, +17.25% logic);
+X10 adds 8,013 µm² over X7 (+0.30% total, +2.83% logic). All three miss 550 MHz. Flattening and retiming
+meet that target for X7; the optimized X7 row is not a matched baseline for unoptimized X10.
+
+**Discard the earlier cache-disabled X9 and X10 comparisons.** Without D$, the X9 prefetcher was omitted.
+Without I$, the peek-valid condition tied the X10 issue gate low. Neither netlist measures the enabled feature,
+regardless of `MAXOPT`. For Dec 28 X9 synthesis status, see [the campaign log](SYNTH_CACHE_CAMPAIGN.md).
+
+**Historical core-only comparison (`MAXOPT=1`, no caches).** These runs isolate earlier ISA additions.
+
 | Core | Area (um^2) | Critical path | Slack at 550 MHz | Endpoint |
 |---|---:|---:|---:|---|
 | base (rv64imc) | 140,544 | 1.789 ns | 0.000 ns | multiplier partial-product register (`PP1M`) |
 | X1 (+ xqmac8, xrequant) | 164,747 | 1.789 ns | 0.000 ns | xqmac8 product register (`prodM`) |
 | X4 (+ ldpi, forwarding) | 173,521 | 1.791 ns | -0.002 ns | multiplier partial-product register (`PP1M`) |
 | X7 (+ 16 accumulators) | 180,773 | 1.788 ns | 0.000 ns | multiplier partial-product register (`PP1M`) |
-| X9 (+ stream D$ prefetch) | 180,773 | 1.788 ns | 0.000 ns | same as X7 (`qor_x9.rep`) |
 
-All five critical paths have the same structure. The netlist is flattened, so this is read off the cell types and
-net names in `results/rtl/synth/timing_*.rep`:
+For the flattened **base** core, the path is inferred from the cell types and
+net names in `results/rtl/synth/timing_base.rep`:
 1. a register-number compare (XNOR into NAND4) in the forwarding logic,
 2. a large buffer (fanout 37) driving the operand-forwarding mux (AO222),
 3. a second buffer (fanout 25) into the multiplier's Booth recoding,
 4. a full-adder tree and carry chain,
 5. ending in the multiplier's pipeline register.
 
-The cycle is set by the Execute-stage multiplier behind the forwarding mux. DC retimes it to exactly the target, and
-a 600 MHz target fails (base: -79 ps). Our extensions sit in parallel with the multiplier: X4's ldpi forwarding adds
-2 ps. So **frequency is not the lever**. The core runs at about 550 MHz with or without the extensions, and speedup
-has to come from fewer cycles. Caches were not synthesized (as flip-flops they would dominate the area; real designs
-use SRAM macros).
+The core-only X7 path also traverses a full-adder chain and ends at `PP1M[113]` (`timing_x7.rep`), but
+its muxes and fanouts differ. At a separate 600 MHz target the base core missed timing by 79 ps
+(`results/rtl/stage7.md`). These retimed paths do not
+establish the critical path or achievable frequency of the cached, hierarchical builds.
 
 ### 2.3 Cycles and stalls (RTL, realistic memory, one-block estimate)
 | Version | Cycles | Instructions | CPI | D$ miss | mispredict | load-use | mul/xrq use | other |
@@ -119,7 +142,7 @@ use SRAM macros).
 
 (Later versions: section 3.)
 
-(Percentages are of all cycles; the rest retire instructions. I$ misses are 0.0%: the whole program fits in 16 KB.)
+(Percentages are of all cycles; I$ miss cycles round to 0.0%. Store stalls are omitted from this compact table.)
 
 The D-cache has 10.5 M misses at 42.4 cycles each: the 30-cycle latency, 8 bus beats and the fill. That is
 **447 M cycles, the same in X3 and B5**: the software work between them (elementwise ops, softmax, data movement)
@@ -159,9 +182,11 @@ Instruction counts are Spike, whole model.
   `xrequant`: requantize an int32 accumulator to int8 (multiply, rounding shift, zero point, clamp) in one instruction.
 - **Implementation.** `src/ieu/xqmac8.sv`, `src/mdu/xrequant.sv` (fork); `gemm_core.h` (`GEMM_XQMAC8`). See
   `results/rtl/stage2.md`, `stage3.md`.
-- **Improvement.** Instructions 6,585 M -> 1,696 M (3.88x). One FC tile in RTL: 49,192 -> 6,718 cycles (7.3x). Area +3.3%
-  (xqmac8) and +11.1% (xrequant). Cycles 7,559.3 M -> **2,365.3 M (3.20x)**. The D-cache stall cycles stay at
-  444-447 M from B1 on, so their share grows from 5.9% (B1) to 18.9% (X1).
+- **Improvement.** Instructions 6,585 M -> 1,696 M (3.88x). On the earlier `rv64imc` FC tile, B1 → X1MAC → X1:
+  49,192 → 8,098 → 6,718 cycles. Requantization fell from 36.8 to 14.7 instructions and 42.9 to 22.1 cycles
+  per output (`results/rtl/stage5.md`). The separate hierarchical core-only area estimates were +3.3% for
+  xqmac8 and +11.1% for xrequant (`results/rtl/stage7.md`). Cached model cycles 7,559.3 M -> **2,365.3 M
+  (3.20x)**. D-cache stall cycles stay at 444–447 M through B5, so their share grows from 5.9% (B1) to 18.9% (X1).
 
 ### 3.3 B2: elementwise fast path (software)
 - **Bottleneck.** With the GEMMs 4x faster, the elementwise ops (ADD, MUL, SQUARED_DIFFERENCE) became 34% of X1's
@@ -179,7 +204,7 @@ Instruction counts are Spike, whole model.
   forwards the updated pointer, so back-to-back ldpi on the same stream do not stall.
 - **Implementation.** Fork branches `stage8-ldpi`, `x4-ldpi-fwd`; `docs/EXT_POSTINC.md`.
 - **Improvement.** Instructions 1,293 M -> 1,159 M (1.12x). Cycles 1,926.2 M -> **1,787.0 M (1.08x)** (X3 software on
-  the X4 core). Area +5.3%.
+  the X4 core). Core-only area +5.3% vs X1.
 - **What the realistic memory shows.** X3 has CPI 1.54, and 25% of all its cycles are D-cache misses (447 M cycles).
   Removing address adds cannot reduce those.
 
@@ -301,10 +326,8 @@ cannot grow, because the 8 sums, 8 dot products, 6 pointers and loaded words alr
 | branch taken backward, jal | 2 | | predicted taken in Decode: 1 fetch bubble |
 | mispredicted branch, jalr | 3 | | resolved in Execute: 2 instructions flushed |
 
-**Critical path.** Section 2.2: 1.79 ns at 550 MHz, from the forwarding compare through the operand mux into the
-multiplier (Booth recoding, adder tree, `PP1M` register). The divider is not on it (it is iterative and nearly
-unused). Faster clocks are therefore not available without pipelining the multiplier, and every remaining gain has
-to come from fewer cycles.
+**Critical path.** The historical X4 core-only run (§2.2) ends at the multiplier's `PP1M` register, not
+the iterative divider. That timing result motivates reducing cycles; it is not a cached X4 frequency measurement.
 
 **Conclusion.** The largest item is the FC inner loop, 58.5% of instructions at 1 cycle each. The `add`s and the
 2-row limit can only be removed in hardware: accumulators inside the MAC unit (X7).
@@ -324,9 +347,9 @@ to come from fewer cycles.
 - **Verification.** Full model on Spike bit-exact; RTL directed test `src/rtl_tests/stage9_xacc.c` (all accumulators,
   wrap-around, back-to-back read after accumulate, no false register dependency, squashed instructions, GEMM kernel)
   PASS; 200 back-to-back `xqmacc` take 203 cycles; stem + block 0 and head on RTL bit-exact.
-- **Cost.** Area 173,521 -> 180,773 um^2 (+4.2% over X4; 16 x 32 accumulator flip-flops, a 32-bit adder, the dot
-  product register). Critical path unchanged (1.788 ns, same multiplier path; the accumulator adder starts from a
-  register in Memory).
+- **Cost.** Core-only `MAXOPT=1` area 173,521 -> 180,773 µm² (+4.2% over X4; 16 x 32 accumulator flip-flops,
+  a 32-bit adder and the dot product register). Path 1.791 → 1.788 ns, still ending at the multiplier.
+  For cached X7 versus base, including all preceding extensions, see §2.2.
 - **Improvement.** Instructions 789.1 M -> 589.4 M (1.34x). Cycles 1,009.2 M -> **874.3 M (1.15x)**. FC
   603.4 M -> 472.7 M cycles.
 - **What the measurement shows.** Cycles improved less than instructions because two things got worse:
@@ -368,7 +391,7 @@ to come from fewer cycles.
   | Requantization loop (FC / BMM), instructions per output | 13 / 17 | 11 / 10 | |
 
 ### 3.10 Bottleneck analysis after B8
-B8 runs at CPI 1.44 (749.6 M cycles, 1.36 s per inference at 550 MHz).
+B8 runs at CPI 1.44 (749.6 M cycles; projected 1.36 s at the optimized cached X7's 550 MHz).
 
 | Op kind | Cycles | Share | CPI | Retiring | D$ miss | mul/xrq/xqmrd use | load-use | Other |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -386,8 +409,8 @@ The remaining cycles, largest first:
 1. **Retiring instructions, 69%.** Mostly the `xqmacc` loop at 1 instruction per cycle: 16 MAC instructions and
    8 loads per 128 MACs. Fewer cycles here need more work per instruction or more than one instruction per cycle.
 2. **D-cache misses, 17.4% (130.8 M cycles):** FC 75.9 M, BMM 26.7 M. These are sequential streams (weight tiles,
-   activation rows re-read per tile), which a hardware stream prefetcher would hide; software cannot overlap them
-   because the cache blocks on a miss.
+   activation rows re-read per tile). A stream prefetcher could overlap some fill latency with computation;
+   the existing cache blocks on demand misses.
 3. **Taken-branch bubbles and other unattributed cycles, about 7%:** every loop iteration pays one fetch bubble for
    its backward branch with the static predictor.
 4. **Result-use stalls, 5%:** loads used by the next instruction (2.3%), and `xqmrd`/`xrequant`/`mul` results used
@@ -414,15 +437,30 @@ The remaining cycles, largest first:
   | CPI | 1.44 | 1.48 | 1.43 | |
 
   Blocking prefetch cuts misses but the pipe waits on every prefetch, so stalls rise. Non-blocking hides part of
-  the latency: misses fall 34% and stall cycles 4%. The gain is small because the 8-beat bus fill (about 37 cycles)
-  is longer than the work between line crossings, so most demand loads still wait on an in-flight prefetch.
-- **Cost.** DC area 180,773 um^2 (same as X7 within rounding), critical path 1.788 ns at 550 MHz (`qor_x9.rep`,
-  synthesized from the blocking version; the non-blocking fix only changes the cache's address-select terms).
-- **Verdict.** Non-blocking X9 is the new peak at 744.3 M cycles (21.26x vs B0), but only 0.7% better than B8.
+  the latency: misses fall 34% and stall cycles 4%. A demand access can still wait on an in-flight 8-beat
+  prefetch (about 37 cycles). The counters do not separate late, useful and unused fills; see [X9](EXT_PREFETCH.md).
+- **Cost.** `qor_x9.rep` omitted the prefetcher (§2.2). For Dec 28 status see [the campaign](SYNTH_CACHE_CAMPAIGN.md).
+- **Verdict.** Non-blocking X9 has the lowest model cycle estimate at 744.3 M (21.26x vs B0), but only 0.7%
+  fewer cycles than B8. This does not establish a wall-clock or performance/area advantage.
   Hiding more latency needs prefetching further ahead (L+2 or more) or a fill that does not block demand hits.
 
+### 3.12 X10: limited dual-issue `ldpi` ∥ `xqmacc` (hardware)
+- **What.** Fork `x10-dual-issue` (`0e2a575`) extends X7, not X9. Only `ldpi` in Decode can pair with an
+  adjacent independent `xqmacc` in Fetch, subject to I$ peek, alignment and hazard checks. Ordinary `ld` cannot.
+- **Directed RTL.** `results/rtl/runs/stage10_t3_{off,on}.log` both report PASS. The warm independent
+  loop took 1,605 → 1,405 cycles (1.14×); the dependent loop stayed at 1,608. That is one cycle **saved**
+  per independent iteration, not 2 IPC: each of the 200 iterations includes five other instructions.
+- **Warm 4×16×192 tile.** The initial 3,199 vs 4,729 comparison mixed compiler settings and schedules.
+  [Matched X7/X10 controls](EXT_DUAL_ISSUE.md) show stock `-O2` taking 3,199 cycles on both cores.
+  Rescheduling at `-O2` gives 4,006 on both because all eight MACs miss the word-alignment gate.
+  With four-byte alignment, the same binary takes 3,998 → 3,354 cycles. Saving 644 cycles cannot cover
+  the 799-cycle scheduling cost. All eight control runs report `gemm_fail=0`.
+- **Cost and scope.** With caches and `MAXOPT=0`, X10 adds 8,013 µm² over X7 and Fmax falls from 407.7 to
+  359.3 MHz (§2.2). The directed result warrants further scheduling tests, but the tested schedule did not
+  improve the tile. **No X10 whole-model or block/head estimate was run.**
+
 ## 4. Summary
-| Version | Type | Instructions (Spike) | Cycles (RTL, realistic memory) | CPI | Cycle speedup vs B0 | Change |
+| Version | Type | Instructions (full Spike) | Cycles (RTL estimate) | RTL CPI | Cycle speedup vs B0 | Change |
 |---|---|---:|---:|---:|---:|---|
 | B0 | reference | 12,705 M | 15,826.9 M | 1.25 | 1.00x | |
 | B1 | software | 6,585 M | 7,559.3 M | 1.15 | 2.09x | register-blocked scalar GEMM |
@@ -433,41 +471,59 @@ The remaining cycles, largest first:
 | B6 | software | 789 M | 1,009.2 M | 1.28 | 15.68x | cache tiling |
 | X7 | hardware | 589 M | 874.3 M | 1.49 | 18.10x | 16 internal accumulators |
 | B8 | software | 521 M | 749.6 M | 1.44 | 21.11x | BMM on accumulators, leaner requantization |
-| X9 (blocking) | hardware | 521 M | 771.1 M | 1.48 | 20.52x | 8-stream D$ prefetch, pipe waits on each fill |
+| X9 (blocking) | hardware | 521 M | 771.1 M | 1.48 | 20.53x | 8-stream D$ prefetch, pipe waits on each fill |
 | X9 (non-blocking) | hardware | 521 M | **744.3 M** | 1.43 | **21.26x** | same prefetcher, CPU runs during fills |
+| X10 (dual-issue) | hardware | — | not run | — | — | directed loop and tile only (§3.12) |
 
-At 550 MHz one inference takes 28.8 s for B0 and 1.35 s for X9 (non-blocking) on the realistic memory system.
-
-Core area (DC, SAED32, 550 MHz, no caches): base 140,544 um^2; X1 164,747 (+17.2%); X4 173,521 (+23.5%);
-X7 / X9 180,773 (+28.6%). All meet 550 MHz.
+X9 uses the unchanged B8 binary. Ranks above compare cycles, not time at different clocks. **B8 on X7**
+has both a model estimate and cached synthesis. As a projection, pairing B0 with base and B8 with X7 at
+`MAXOPT=0` gives `21.11 × (407.7 / 437.2) ≈ 19.69×` time speedup, or **19.38×** after dividing by
+the total cell-area ratio `2,693,925 / 2,652,238`. This assumes the X4 superset running B0 has base-like
+cycles and keeps RAM latency fixed in cycles; it is not a timed silicon measurement.
 
 ## 5. Reproducing
-```
+From the repository root, use Bash with the project toolchain and CV-Wally checkout. The workstation
+examples require the configured course host (`scripts/ws/ws.sh setup`), VCS and the matching fork branches.
+
+```bash
 # programs (WSL): stem + block 0 and head, with HPM readout; also runs them on Spike
-scripts/rtl/build_block_wally.sh B0 B1 X1 B2 X3 B5 B6 X7 B8
+bash scripts/rtl/build_block_wally.sh B0 B1 X1 B2 X3 B5 B6 X7 B8
 # ws24: compile the realistic-memory core once, upload, run in the background
-build/w.sh checkout mem-base                      # X7/B8: x7-xacc (superset of mem-base)
-build/w.sh compile rv64imc_mem rv64imc_mem_f --fast  # X7/B8: rv64imc_xacc_f
-build/w.sh push build/wally_model/{blk,head}_b5{,.memfile,.objdump.addr,.objdump.lab}   # label maps are needed
-build/w.sh run rv64imc_mem rv64imc_mem_f blk_b5 mem_blk_b5      # and head_b5 -> mem_head_b5
-build/w.sh fetch mem_blk_b5 results/rtl/block
+ws() { bash scripts/ws/ws.sh "$@"; }
+ws checkout mem-base
+ws compile rv64imc_mem rv64imc_mem_f --fast
+ws push build/wally_model/{blk,head}_b5{,.memfile,.objdump.addr,.objdump.lab}
+ws run rv64imc_mem rv64imc_mem_f blk_b5 mem_blk_b5
+ws run rv64imc_mem rv64imc_mem_f head_b5 mem_head_b5
+ws progress
+# Once both runs finish with RESULT PASS:
+ws fetch mem_blk_b5 results/rtl/block
+ws fetch mem_head_b5 results/rtl/block
 # estimate and stall table; per-op D-cache misses
 python3 tools/analysis/block_estimate.py B5=results/rtl/block/mem_blk_b5.log,results/rtl/block/mem_head_b5.log
 python3 tools/analysis/op_misses.py B5=results/rtl/block/mem_blk_b5.log
 # validate the estimator against full-model Spike logs
 python3 tools/analysis/block_estimate.py --validate B5=results/model/B5.log
 # hot loops and instruction classes (Spike); tile-size sweep (Spike cache model)
-scripts/run/hot_paths.sh B6 X7 B8
-CFG=X7 scripts/run/tile_sweep.sh 4096 8192 12288
-# X7 RTL test and synthesis
-build/w.sh run rv64imc_mem rv64imc_xacc_f stage9_xacc xacc_stage9
-build/w.sh synth rv64imc_syn_x7 550 synth_x7
-# X9 (branch x9-dstream): directed test + B8 on non-blocking prefetch; synth
-# (add --define +define+X9CHECK to the compile for the fill/duplicate/shadow-memory checkers)
-build/w.sh checkout x9-dstream
-build/w.sh compile rv64imc_mem rv64imc_dstream_f --fast
-build/w.sh run rv64imc_mem rv64imc_dstream_f stage9_xacc dstream_stage9
-build/w.sh run rv64imc_mem rv64imc_dstream_f blk_b8 dstream_blk_b8
-build/w.sh run rv64imc_mem rv64imc_dstream_f head_b8 dstream_head_b8
-build/w.sh synth rv64imc_syn_x9 550 synth_x9
+bash scripts/run/hot_paths.sh B6 X7 B8
+CFG=B6 bash scripts/run/tile_sweep.sh 4096 8192 12288 14336
+# X7 and B8
+OPT=-O2 bash scripts/rtl/build_wally_prog.sh src/rtl_tests/stage9_xacc.c build/wally_progs_imc rv64imc_zicsr lp64
+ws push build/wally_progs_imc/stage9_xacc{,.memfile,.objdump.addr,.objdump.lab}
+ws push build/wally_model/{blk,head}_b8{,.memfile,.objdump.addr,.objdump.lab}
+ws checkout x7-xacc
+ws compile rv64imc_mem rv64imc_xacc_f --fast
+ws run rv64imc_mem rv64imc_xacc_f stage9_xacc xacc_stage9_xacc
+ws run rv64imc_mem rv64imc_xacc_f blk_b8 xacc_blk_b8
+ws run rv64imc_mem rv64imc_xacc_f head_b8 xacc_head_b8
+# After those runs finish, repeat with the same binaries on non-blocking X9
+ws checkout x9-dstream
+ws compile rv64imc_mem rv64imc_dstream_f --fast --define +define+X9CHECK
+ws run rv64imc_mem rv64imc_dstream_f stage9_xacc dstream_nb_stage9
+ws run rv64imc_mem rv64imc_dstream_f blk_b8 dstream_blk_b8_x9nb
+ws run rv64imc_mem rv64imc_dstream_f head_b8 dstream_head_b8_x9nb
 ```
+
+Use `ws fetch <tag> results/rtl/block` after each block/head run finishes. See [X9](EXT_PREFETCH.md)
+for commands to recompute the estimates locally, [X10](EXT_DUAL_ISSUE.md) for its tests and
+[the synthesis campaign](SYNTH_CACHE_CAMPAIGN.md) for cache configurations and SRAM prerequisites.

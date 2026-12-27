@@ -1,0 +1,517 @@
+ 
+****************************************
+Report : area
+Design : wallypipelinedcore__058949
+Version: X-2025.06
+Date   : Fri Dec 25 03:32:11 2026
+****************************************
+
+Information: Updating design information... (UID-85)
+Warning: Design 'wallypipelinedcore__058949' contains 1 high-fanout nets. A fanout number of 1000 will be used for delay calculations involving these nets. (TIM-134)
+Library(s) Used:
+
+    saed32rvt_tt1p05v25c (File: /usr/cadtool/ee6455/SAED32_EDK/lib/stdcell_rvt/db_nldm/saed32rvt_tt1p05v25c.db)
+    saed32sram_tt1p05v25c (File: /usr/cadtool/ee6455/SAED32_EDK/lib/sram/db_nldm/saed32sram_tt1p05v25c.db)
+
+Number of ports:                        93426
+Number of nets:                        181984
+Number of cells:                        94710
+Number of combinational cells:          83793
+Number of sequential cells:              9723
+Number of macros/black boxes:             528
+Number of buf/inv:                      21694
+Number of references:                      16
+
+Combinational area:             218368.149573
+Buf/Inv area:                    45044.990983
+Noncombinational area:           65013.086896
+Macro/Black Box area:          2410521.539062
+Net Interconnect area:           30006.778242
+
+Total cell area:               2693902.775532
+Total area:                    2723909.553773
+Information: Core area and utilization/aspect ratio were not calculated because there are no site rows. (DCT-008)
+
+
+
+
+
+The above information was reported from the logical library. The following are from the physical library:
+
+Hierarchical area distribution
+------------------------------
+
+                                  Global cell area                  Local cell area
+                                  ---------------------  ------------------------------------- 
+Hierarchical cell                 Absolute      Percent  Combi-       Noncombi-   Black-
+                                  Total         Total    national     national    boxes         Design
+--------------------------------  ------------  -------  -----------  ----------  ------------  ---------------------------------------------------
+wallypipelinedcore__058949        2693902.7755    100.0     940.5869      0.0000        0.0000  wallypipelinedcore__058949
+ebu.ebu                              1682.1791      0.1     611.9787      0.0000        0.0000  ebu__058949
+ebu.ebu/IFUInput                     1005.6478      0.0      53.8785      0.0000        0.0000  controllerinput_PA_BITS56
+ebu.ebu/IFUInput/genblk1.RestoreMux     310.0557     0.0    310.0557      0.0000        0.0000  mux2_WIDTH65
+ebu.ebu/IFUInput/genblk1.SaveReg      641.7136      0.0     251.8567    389.8569        0.0000  flopenr_WIDTH65
+ebu.ebu/LSUInput                       24.3978      0.0      24.3978      0.0000        0.0000  controllerinput_PA_BITS56_SAVE_ENABLED0
+ebu.ebu/ebufsmarb                      40.1548      0.0      21.8564      0.0000        0.0000  ebufsmarb
+ebu.ebu/ebufsmarb/busreg                9.1492      0.0       2.0332      7.1160        0.0000  flopenl_534242
+ebu.ebu/ebufsmarb/ifureqreg             9.1492      0.0       2.0332      7.1160        0.0000  flopr_WIDTH1_1
+hzu                                    59.2156      0.0      59.2156      0.0000        0.0000  hazard
+ieu                                 51489.3210      1.9      50.8288      0.0000        0.0000  ieu__058949
+ieu/c                                1866.9418      0.1     844.2664      0.0000        0.0000  controller__058949
+ieu/c/RdEReg                           60.7404      0.0      26.1768     34.5636        0.0000  flopenrc_WIDTH5_7
+ieu/c/RdMReg                           59.2156      0.0      26.1768     33.0387        0.0000  flopenrc_WIDTH5_6
+ieu/c/RdWReg                           63.0277      0.0      29.9890     33.0387        0.0000  flopenrc_WIDTH5_4
+ieu/c/Rs1EReg                          72.4310      0.0      38.8840     33.5470        0.0000  flopenrc_WIDTH5_9
+ieu/c/Rs1MReg                          65.5692      0.0      32.5304     33.0387        0.0000  flopenrc_WIDTH5_5
+ieu/c/Rs1WReg                          63.2819      0.0      28.7183     34.5636        0.0000  flopenrc_WIDTH5_3
+ieu/c/Rs2EReg                          64.8067      0.0      30.2431     34.5636        0.0000  flopenrc_WIDTH5_8
+ieu/c/XAccEReg                         30.2431      0.0      16.5194     13.7238        0.0000  flopenrc_WIDTH2_2
+ieu/c/branchflagmux                     3.5580      0.0       3.5580      0.0000        0.0000  mux2_WIDTH1_12
+ieu/c/controlregD                      14.7404      0.0       7.6243      7.1160        0.0000  flopenrc_WIDTH1_17
+ieu/c/controlregE                     330.6413      0.0     148.1660    182.4754        0.0000  flopenrc_WIDTH48
+ieu/c/controlregM                     140.5416      0.0      46.5084     94.0333        0.0000  flopenrc_WIDTH26
+ieu/c/controlregW                      53.8785      0.0      26.9393     26.9393        0.0000  flopenrc_WIDTH6
+ieu/dp                              49571.5504      1.8     731.1723      0.0000        0.0000  datapath__058949
+ieu/dp/IEUResultMReg                  740.3215      0.0     312.8513    427.4702        0.0000  flopenrc_WIDTH64_4
+ieu/dp/IFResultWReg                   735.7469      0.0     295.0612    440.6857        0.0000  flopenrc_WIDTH64_2
+ieu/dp/ImmExtEReg                     752.0121      0.0     329.1165    422.8956        0.0000  flopenrc_WIDTH64_6
+ieu/dp/RD1EReg                        819.1061      0.0     396.2105    422.8956        0.0000  flopenrc_WIDTH64_10
+ieu/dp/RD2EReg                        815.2940      0.0     392.3983    422.8956        0.0000  flopenrc_WIDTH64_9
+ieu/dp/SrcAMReg                       624.4318      0.0     180.6964    443.7354        0.0000  flopenrc_WIDTH64_5
+ieu/dp/WriteDataMReg                  617.5699      0.0     182.4754    435.0945        0.0000  flopenrc_WIDTH64_3
+ieu/dp/altresultmux                   359.6138      0.0     359.6138      0.0000        0.0000  mux2_WIDTH64_16
+ieu/dp/alu                           5744.9251      0.2    3233.7283      0.0000        0.0000  alu__058949
+ieu/dp/alu/sh                        2511.1969      0.1    2355.4066      0.0000        0.0000  shifter__058949
+ieu/dp/alu/sh/genblk1.extendmux       155.7903      0.0     155.7903      0.0000        0.0000  mux3_WIDTH64_0
+ieu/dp/comp                           815.8022      0.0     815.8022      0.0000        0.0000  comparator_WIDTH64
+ieu/dp/ext                            103.9449      0.0     103.9449      0.0000        0.0000  extend__058949
+ieu/dp/faemux                         274.2214      0.0     274.2214      0.0000        0.0000  mux3_WIDTH64_5
+ieu/dp/fbemux                         370.5420      0.0     370.5420      0.0000        0.0000  mux3_WIDTH64_4
+ieu/dp/fwamux                         214.7517      0.0     214.7517      0.0000        0.0000  mux2_WIDTH64_20
+ieu/dp/fwbmux                         219.3263      0.0     219.3263      0.0000        0.0000  mux2_WIDTH64_19
+ieu/dp/ieuresultmux                   545.3930      0.0     545.3930      0.0000        0.0000  mux2_WIDTH64_15
+ieu/dp/regf                         28925.9083      1.1   15811.0609  13114.8474        0.0000  regfile_64_0_0
+ieu/dp/resultmuxW                     911.3604      0.0     911.3604      0.0000        0.0000  mux5_WIDTH64
+ieu/dp/srcamux                        491.0062      0.0     491.0062      0.0000        0.0000  mux2_WIDTH64_18
+ieu/dp/srcbmux                        548.4428      0.0     548.4428      0.0000        0.0000  mux2_WIDTH64_17
+ieu/dp/xqmac8gen.xqmac8mux            333.6911      0.0     333.6911      0.0000        0.0000  mux2_WIDTH64_14
+ieu/dp/xqmac8gen.xqmac8unit          3876.9667      0.1    3876.9667      0.0000        0.0000  xqmac8_XLEN64
+ifu                               1277777.4570     47.4    2617.4291      0.0000        0.0000  ifu__058949
+ifu/AlignedInstrRawDFlop              405.1055      0.0     189.5914    215.5141        0.0000  flopenl_WIDTH32
+ifu/FlushInstrEMux                    103.9449      0.0     103.9449      0.0000        0.0000  mux2_WIDTH32_4
+ifu/InstrEReg                         398.4978      0.0     184.5085    213.9893        0.0000  flopenr_WIDTH32_3
+ifu/PCDReg                            803.3492      0.0     362.1552    441.1940        0.0000  flopenrc_WIDTH64_13
+ifu/PCEReg                            628.2440      0.0     183.4920    444.7520        0.0000  flopenr_WIDTH64_7
+ifu/Spill.SpillDReg                     9.6575      0.0       3.0497      6.6077        0.0000  flopenr_WIDTH1_2
+ifu/Spill.SpillEReg                     9.6575      0.0       3.0497      6.6077        0.0000  flopenr_WIDTH1_1
+ifu/Spill.SpillMReg                     9.6575      0.0       3.0497      6.6077        0.0000  flopenr_WIDTH1_0
+ifu/Spill.pcspillmmux                 323.5253      0.0     323.5253      0.0000        0.0000  mux2_WIDTH64_28
+ifu/Spill.spill                      1584.0796      0.1     113.0941      7.1160        0.0000  spill__058949
+ifu/Spill.spill/SpillInstrReg         199.7572      0.0      94.0333    105.7239        0.0000  flopenr_WIDTH16
+ifu/Spill.spill/pcnextspillmux         20.5857      0.0      20.5857      0.0000        0.0000  mux2_WIDTH64_23
+ifu/Spill.spill/pcplus2mux            323.7795      0.0     323.7795      0.0000        0.0000  mux2_WIDTH64_24
+ifu/Spill.spill/pcplus2reg            543.3599      0.0     126.0554    417.3045        0.0000  flopr_WIDTH64
+ifu/Spill.spill/pcspillmux            278.2877      0.0     278.2877      0.0000        0.0000  mux2_WIDTH64_22
+ifu/Spill.spill/postspillmux           98.0996      0.0      98.0996      0.0000        0.0000  mux2_WIDTH32_1
+ifu/bpred.bpred                      2656.5672      0.1       0.0000      0.0000        0.0000  bpred__058949
+ifu/bpred.bpred/BPWrongMReg            16.7735      0.0       9.6575      7.1160        0.0000  flopenrc_WIDTH1_18
+ifu/bpred.bpred/icpred                 61.5028      0.0       6.0995      0.0000        0.0000  icpred_0_058949
+ifu/bpred.bpred/icpred/InstrClassRegE      17.5359     0.0     10.9282     6.6077       0.0000  flopenrc_WIDTH2_0
+ifu/bpred.bpred/icpred/InstrClassRegM      37.8675     0.0     17.5359    20.3315       0.0000  flopenrc_WIDTH4_2
+ifu/bpred.bpred/staticbp.StaticPredictor    2578.2909     0.1   1238.4437     0.0000       0.0000 staticbp__058949
+ifu/bpred.bpred/staticbp.StaticPredictor/PredTakenEReg      14.4862     0.0      7.8785     6.6077       0.0000 flopenrc_WIDTH1_14
+ifu/bpred.bpred/staticbp.StaticPredictor/correctmux     569.2826     0.0    569.2826     0.0000       0.0000 mux2_WIDTH64_4
+ifu/bpred.bpred/staticbp.StaticPredictor/decodemux     537.5146     0.0    537.5146     0.0000       0.0000 mux2_WIDTH64_3
+ifu/bpred.bpred/staticbp.StaticPredictor/pcmux1     218.5638     0.0    218.5638     0.0000       0.0000 mux2_WIDTH64_2
+ifu/bus.genblk2.UncachedShiftInstrMux     264.3098     0.0    264.3098     0.0000       0.0000  mux4_WIDTH32
+ifu/bus.icache.UnCachedDataMux        337.2491      0.0     337.2491      0.0000        0.0000  mux3_WIDTH32
+ifu/bus.icache.ahbcacheinterface     8345.5808      0.3    1013.5263      0.0000        0.0000  ahbcacheinterface_8_3_512_1_1_058949
+ifu/bus.icache.ahbcacheinterface/AHBBuscachefsm     283.8789     0.0    181.7130    19.8232       0.0000 buscachefsm_7_3_1_1
+ifu/bus.icache.ahbcacheinterface/AHBBuscachefsm/BeatCountDelayedReg      41.1713     0.0     20.8398    20.3315       0.0000 flopenr_WIDTH3_2
+ifu/bus.icache.ahbcacheinterface/AHBBuscachefsm/BeatCountReg      41.1713     0.0     20.3315    20.8398       0.0000 flopenr_WIDTH3_3
+ifu/bus.icache.ahbcacheinterface/fetchbufferbeat[0].fb     788.6088     0.0    347.4148   441.1940       0.0000 flopen_WIDTH64_20
+ifu/bus.icache.ahbcacheinterface/fetchbufferbeat[1].fb     823.6807     0.0    387.5696   436.1111       0.0000 flopen_WIDTH64_19
+ifu/bus.icache.ahbcacheinterface/fetchbufferbeat[2].fb     817.3271     0.0    371.0502   446.2769       0.0000 flopen_WIDTH64_18
+ifu/bus.icache.ahbcacheinterface/fetchbufferbeat[3].fb     846.8078     0.0    409.1718   437.6360       0.0000 flopen_WIDTH64_17
+ifu/bus.icache.ahbcacheinterface/fetchbufferbeat[4].fb     821.6476     0.0    382.4867   439.1608       0.0000 flopen_WIDTH64_16
+ifu/bus.icache.ahbcacheinterface/fetchbufferbeat[5].fb     850.1117     0.0    404.8514   445.2603       0.0000 flopen_WIDTH64_15
+ifu/bus.icache.ahbcacheinterface/fetchbufferbeat[6].fb     811.9901     0.0    369.2712   442.7189       0.0000 flopen_WIDTH64_14
+ifu/bus.icache.ahbcacheinterface/fetchbufferbeat[7].fb     814.0232     0.0    362.1552   451.8680       0.0000 flopen_WIDTH64_13
+ifu/bus.icache.ahbcacheinterface/localadrmux     473.9786     0.0    473.9786     0.0000       0.0000 mux2_WIDTH56_1
+ifu/bus.icache.icache             1254750.7397     46.6    3894.2485      0.0000        0.0000  cache_56_512_64_6_6_4_3_32_16_1_0_058949
+ifu/bus.icache.icache/AdrSelMuxData      63.2819     0.0     63.2819      0.0000        0.0000  mux3_WIDTH6_5
+ifu/bus.icache.icache/AdrSelMuxLRU      26.1768     0.0      26.1768      0.0000        0.0000  mux3_WIDTH6_3
+ifu/bus.icache.icache/AdrSelMuxTag      30.2431     0.0      30.2431      0.0000        0.0000  mux3_WIDTH6_4
+ifu/bus.icache.icache/CacheBusAdrMux     411.9674     0.0    411.9674     0.0000        0.0000  mux3_WIDTH56_1
+ifu/bus.icache.icache/CacheWays[0]  308731.1144    11.5    2683.2524    430.0117        0.0000  cacheway_56_64_512_44_6_6_1_058949_0
+ifu/bus.icache.icache/CacheWays[0]/CacheTagMem   17450.8855     0.6      0.0000     0.0000       0.0000 ram1p1rwe_1_64_44_4
+ifu/bus.icache.icache/CacheWays[0]/CacheTagMem/genblk1.sram1B   17450.8855     0.6   2488.8322  1746.9859   13215.0674 ram1p1rwbe_64x44_4
+ifu/bus.icache.icache/CacheWays[0]/flushlogic.selectedwaymux       5.0829     0.0      5.0829     0.0000       0.0000 mux2_WIDTH1_6
+ifu/bus.icache.icache/CacheWays[0]/word[0].wordram.CacheDataMem   72028.0810     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_3
+ifu/bus.icache.icache/CacheWays[0]/word[0].wordram.CacheDataMem/genblk1.sram1A   72028.0810     2.7      3.0497     0.0000   72025.0312 ram1p1rwbe_64x128_19
+ifu/bus.icache.icache/CacheWays[0]/word[1].wordram.CacheDataMem   72036.9760     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_2
+ifu/bus.icache.icache/CacheWays[0]/word[1].wordram.CacheDataMem/genblk1.sram1A   72036.9760     2.7     11.9448     0.0000   72025.0312 ram1p1rwbe_64x128_18
+ifu/bus.icache.icache/CacheWays[0]/word[2].wordram.CacheDataMem   72025.0312     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_1
+ifu/bus.icache.icache/CacheWays[0]/word[2].wordram.CacheDataMem/genblk1.sram1A   72025.0312     2.7      0.0000     0.0000   72025.0312 ram1p1rwbe_64x128_17
+ifu/bus.icache.icache/CacheWays[0]/word[3].wordram.CacheDataMem   72071.7937     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_0
+ifu/bus.icache.icache/CacheWays[0]/word[3].wordram.CacheDataMem/genblk1.sram1A   72071.7937     2.7     46.7625     0.0000   72025.0312 ram1p1rwbe_64x128_16
+ifu/bus.icache.icache/CacheWays[1]  308912.5733    11.5    2774.7443    430.0117        0.0000  cacheway_56_64_512_44_6_6_1_058949_1
+ifu/bus.icache.icache/CacheWays[1]/CacheTagMem   17510.1011     0.6      0.0000     0.0000       0.0000 ram1p1rwe_1_64_44_5
+ifu/bus.icache.icache/CacheWays[1]/CacheTagMem/genblk1.sram1B   17510.1011     0.6   2548.0478  1746.9859   13215.0674 ram1p1rwbe_64x44_5
+ifu/bus.icache.icache/CacheWays[1]/flushlogic.selectedwaymux       5.5912     0.0      5.5912     0.0000       0.0000 mux2_WIDTH1_7
+ifu/bus.icache.icache/CacheWays[1]/word[0].wordram.CacheDataMem   72102.5452     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_7
+ifu/bus.icache.icache/CacheWays[1]/word[0].wordram.CacheDataMem/genblk1.sram1A   72102.5452     2.7     77.5139     0.0000   72025.0312 ram1p1rwbe_64x128_23
+ifu/bus.icache.icache/CacheWays[1]/word[1].wordram.CacheDataMem   72025.0312     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_6
+ifu/bus.icache.icache/CacheWays[1]/word[1].wordram.CacheDataMem/genblk1.sram1A   72025.0312     2.7      0.0000     0.0000   72025.0312 ram1p1rwbe_64x128_22
+ifu/bus.icache.icache/CacheWays[1]/word[2].wordram.CacheDataMem   72025.0312     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_5
+ifu/bus.icache.icache/CacheWays[1]/word[2].wordram.CacheDataMem/genblk1.sram1A   72025.0312     2.7      0.0000     0.0000   72025.0312 ram1p1rwbe_64x128_21
+ifu/bus.icache.icache/CacheWays[1]/word[3].wordram.CacheDataMem   72039.5175     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_4
+ifu/bus.icache.icache/CacheWays[1]/word[3].wordram.CacheDataMem/genblk1.sram1A   72039.5175     2.7     14.4862     0.0000   72025.0312 ram1p1rwbe_64x128_20
+ifu/bus.icache.icache/CacheWays[2]  309128.8498    11.5    2998.1368    430.0117        0.0000  cacheway_56_64_512_44_6_6_1_058949_2
+ifu/bus.icache.icache/CacheWays[2]/CacheTagMem   17558.6425     0.7      7.1160     0.0000       0.0000 ram1p1rwe_1_64_44_6
+ifu/bus.icache.icache/CacheWays[2]/CacheTagMem/genblk1.sram1B   17551.5265     0.7   2565.0754  1771.3837   13215.0674 ram1p1rwbe_64x44_6
+ifu/bus.icache.icache/CacheWays[2]/flushlogic.selectedwaymux       3.8122     0.0      3.8122     0.0000       0.0000 mux2_WIDTH1_8
+ifu/bus.icache.icache/CacheWays[2]/word[0].wordram.CacheDataMem   72047.9042     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_11
+ifu/bus.icache.icache/CacheWays[2]/word[0].wordram.CacheDataMem/genblk1.sram1A   72047.9042     2.7     22.8730     0.0000   72025.0312 ram1p1rwbe_64x128_27
+ifu/bus.icache.icache/CacheWays[2]/word[1].wordram.CacheDataMem   72025.0312     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_10
+ifu/bus.icache.icache/CacheWays[2]/word[1].wordram.CacheDataMem/genblk1.sram1A   72025.0312     2.7      0.0000     0.0000   72025.0312 ram1p1rwbe_64x128_26
+ifu/bus.icache.icache/CacheWays[2]/word[2].wordram.CacheDataMem   72025.0312     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_9
+ifu/bus.icache.icache/CacheWays[2]/word[2].wordram.CacheDataMem/genblk1.sram1A   72025.0312     2.7      0.0000     0.0000   72025.0312 ram1p1rwbe_64x128_25
+ifu/bus.icache.icache/CacheWays[2]/word[3].wordram.CacheDataMem   72040.2799     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_8
+ifu/bus.icache.icache/CacheWays[2]/word[3].wordram.CacheDataMem/genblk1.sram1A   72040.2799     2.7     15.2486     0.0000   72025.0312 ram1p1rwbe_64x128_24
+ifu/bus.icache.icache/CacheWays[3]  309004.3192    11.5    2971.9600    430.0117        0.0000  cacheway_56_64_512_44_6_6_1_058949_3
+ifu/bus.icache.icache/CacheWays[3]/CacheTagMem   17497.3939     0.6      9.6575     0.0000       0.0000 ram1p1rwe_1_64_44_7
+ifu/bus.icache.icache/CacheWays[3]/CacheTagMem/genblk1.sram1B   17487.7364     0.6   2527.7162  1744.9528   13215.0674 ram1p1rwbe_64x44_7
+ifu/bus.icache.icache/CacheWays[3]/flushlogic.selectedwaymux       4.8287     0.0      4.8287     0.0000       0.0000 mux2_WIDTH1_9
+ifu/bus.icache.icache/CacheWays[3]/word[0].wordram.CacheDataMem   72025.0312     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_15
+ifu/bus.icache.icache/CacheWays[3]/word[0].wordram.CacheDataMem/genblk1.sram1A   72025.0312     2.7      0.0000     0.0000   72025.0312 ram1p1rwbe_64x128_31
+ifu/bus.icache.icache/CacheWays[3]/word[1].wordram.CacheDataMem   72025.0312     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_14
+ifu/bus.icache.icache/CacheWays[3]/word[1].wordram.CacheDataMem/genblk1.sram1A   72025.0312     2.7      0.0000     0.0000   72025.0312 ram1p1rwbe_64x128_30
+ifu/bus.icache.icache/CacheWays[3]/word[2].wordram.CacheDataMem   72025.0312     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_13
+ifu/bus.icache.icache/CacheWays[3]/word[2].wordram.CacheDataMem/genblk1.sram1A   72025.0312     2.7      0.0000     0.0000   72025.0312 ram1p1rwbe_64x128_29
+ifu/bus.icache.icache/CacheWays[3]/word[3].wordram.CacheDataMem   72025.0312     2.7      0.0000     0.0000       0.0000 ram1p1rwe_1_64_128_12
+ifu/bus.icache.icache/CacheWays[3]/word[3].wordram.CacheDataMem/genblk1.sram1A   72025.0312     2.7      0.0000     0.0000   72025.0312 ram1p1rwbe_64x128_28
+ifu/bus.icache.icache/EarlyReturnMux    5008.4159     0.2   5008.4159     0.0000        0.0000  mux2_WIDTH512_1
+ifu/bus.icache.icache/ReadDataAOMux    2024.7653     0.1   2024.7653      0.0000        0.0000  or_rows_ROWS4_COLS512_1
+ifu/bus.icache.icache/TagAOMux        156.8069      0.0     156.8069      0.0000        0.0000  or_rows_ROWS4_COLS44_1
+ifu/bus.icache.icache/cachefsm        142.3206      0.0     115.3814     20.3315        0.0000  cachefsm_READ_ONLY_CACHE1
+ifu/bus.icache.icache/cachefsm/resetDelayReg       6.6077     0.0      0.0000     6.6077       0.0000 flop_WIDTH1_1
+ifu/bus.icache.icache/subcachelineread    3170.9547     0.1   3170.9547     0.0000       0.0000 subcachelineread_LINELEN512_WORDLEN32_MUXINTERVAL16
+ifu/bus.icache.icache/vict.cacheLRU    4044.7018     0.2   2673.3408   1268.6869        0.0000  cacheLRU_NUMWAYS4_SETLEN6_NUMSETS64_1
+ifu/bus.icache.icache/vict.cacheLRU/CurrLRUReg      19.8232     0.0      0.0000    19.8232       0.0000 flop_WIDTH3_1
+ifu/bus.icache.icache/vict.cacheLRU/FirstZeroEncoder       9.6575     0.0      9.6575     0.0000       0.0000 priorityonehot_N4_1
+ifu/bus.icache.icache/vict.cacheLRU/FirstZeroWayEncoder       7.8785     0.0      7.8785     0.0000       0.0000 binencoder_N4_2
+ifu/bus.icache.icache/vict.cacheLRU/ReadLRUmux      13.9779     0.0     13.9779     0.0000       0.0000 mux2_WIDTH3_1
+ifu/bus.icache.icache/vict.cacheLRU/VictimMux      22.1105     0.0     22.1105     0.0000       0.0000 mux2_WIDTH2_2
+ifu/bus.icache.icache/vict.cacheLRU/WayMuxEnc       5.3370     0.0      5.3370     0.0000       0.0000 mux2_WIDTH2_3
+ifu/bus.icache.icache/vict.cacheLRU/decoder      12.9613     0.0     12.9613     0.0000       0.0000 decoder_BINARY_BITS2_1
+ifu/bus.icache.icache/vict.cacheLRU/genblk3.LRUMuxes[0]       2.5414     0.0      2.5414     0.0000       0.0000 mux2_WIDTH1_4
+ifu/bus.icache.icache/vict.cacheLRU/genblk3.LRUMuxes[1]       2.5414     0.0      2.5414     0.0000       0.0000 mux2_WIDTH1_5
+ifu/bus.icache.icache/vict.cacheLRU/hitwayencoder       5.8453     0.0      5.8453     0.0000       0.0000 binencoder_N4_3
+ifu/decomp.decomp                     974.3881      0.0     974.3881      0.0000        0.0000  decompress__058949
+ifu/genblk10.FlushInstrMMux            67.0940      0.0      67.0940      0.0000        0.0000  mux2_WIDTH32_3
+ifu/genblk10.InstrMReg                304.9728      0.0      87.9338    217.0390        0.0000  flopenr_WIDTH32_2
+ifu/genblk11.PCMReg                   609.4373      0.0     175.3594    434.0780        0.0000  flopenr_WIDTH64_6
+ifu/genblk12.CompressedDReg            16.2652      0.0       9.1492      7.1160        0.0000  flopenrc_WIDTH1_23
+ifu/genblk12.CompressedEReg            14.4862      0.0       7.8785      6.6077        0.0000  flopenrc_WIDTH1_22
+ifu/genblk13.CompressedMReg            12.7072      0.0       6.0995      6.6077        0.0000  flopenrc_WIDTH1_21
+ifu/genblk13.InstrOrigMux              76.7515      0.0      76.7515      0.0000        0.0000  mux2_WIDTH32_2
+ifu/genblk13.InstrRawEReg             189.8456      0.0      84.1217    105.7239        0.0000  flopenrc_WIDTH16_1
+ifu/genblk13.InstrRawMReg             152.2323      0.0      46.5084    105.7239        0.0000  flopenrc_WIDTH16_0
+ifu/genblk6.pcmux2                    494.0559      0.0     494.0559      0.0000        0.0000  mux2_WIDTH64_27
+ifu/immu.immu                         191.8787      0.0      34.5636      0.0000        0.0000  mmu_0_1_058949
+ifu/immu.immu/addressmux              112.8399      0.0     112.8399      0.0000        0.0000  mux2_WIDTH44_1
+ifu/immu.immu/pmachecker               44.4752      0.0       2.7956      0.0000        0.0000  pmachecker__058949_1
+ifu/immu.immu/pmachecker/adrdecs       41.6796      0.0       6.0995      0.0000        0.0000  adrdecs__058949_1
+ifu/immu.immu/pmachecker/adrdecs/ddr4dec      35.5802     0.0     35.5802     0.0000       0.0000 adrdec_PA_BITS56_21
+ifu/pcmux3                            242.7075      0.0     242.7075      0.0000        0.0000  mux3_WIDTH64_7
+ifu/pcreg                            1053.4269      0.0     614.7743    438.6526        0.0000  flopen_WIDTH64_22
+ifu/pcresetmux                        129.6134      0.0     129.6134      0.0000        0.0000  mux2_WIDTH64_26
+lsu                               1262934.1766     46.9     546.4096      0.0000        0.0000  lsu__058949
+lsu/AddressMReg                       761.4154      0.0     319.7131    441.7023        0.0000  flopenrc_WIDTH64_12
+lsu/ReadDataMWReg                    1062.3219      0.0     639.4263    422.8956        0.0000  flopen_WIDTH64_21
+lsu/bus.dcache.UnCachedDataMux        182.2212      0.0     182.2212      0.0000        0.0000  mux3_WIDTH64_6
+lsu/bus.dcache.ahbcacheinterface     7557.2261      0.3     861.2940      0.0000        0.0000  ahbcacheinterface_8_3_512_1_0_058949
+lsu/bus.dcache.ahbcacheinterface/AHBBuscachefsm     307.5142     0.0    209.4147    19.8232       0.0000 buscachefsm_7_3_0_1
+lsu/bus.dcache.ahbcacheinterface/AHBBuscachefsm/BeatCountDelayedReg      37.1050     0.0     15.7569    21.3481       0.0000 flopenr_WIDTH3_0
+lsu/bus.dcache.ahbcacheinterface/AHBBuscachefsm/BeatCountReg      41.1713     0.0     20.3315    20.8398       0.0000 flopenr_WIDTH3_1
+lsu/bus.dcache.ahbcacheinterface/HWDATAMux     239.4036     0.0    239.4036     0.0000       0.0000 mux2_WIDTH64_13
+lsu/bus.dcache.ahbcacheinterface/fetchbufferbeat[0].fb     625.1943     0.0    176.8842   448.3100       0.0000 flopen_WIDTH64_11
+lsu/bus.dcache.ahbcacheinterface/fetchbufferbeat[1].fb     601.8130     0.0    177.3925   424.4205       0.0000 flopen_WIDTH64_10
+lsu/bus.dcache.ahbcacheinterface/fetchbufferbeat[2].fb     604.8627     0.0    179.4257   425.4371       0.0000 flopen_WIDTH64_9
+lsu/bus.dcache.ahbcacheinterface/fetchbufferbeat[3].fb     612.9953     0.0    186.5417   426.4536       0.0000 flopen_WIDTH64_8
+lsu/bus.dcache.ahbcacheinterface/fetchbufferbeat[4].fb     613.2495     0.0    187.3041   425.9454       0.0000 flopen_WIDTH64_7
+lsu/bus.dcache.ahbcacheinterface/fetchbufferbeat[5].fb     614.2661     0.0    185.2710   428.9951       0.0000 flopen_WIDTH64_6
+lsu/bus.dcache.ahbcacheinterface/fetchbufferbeat[6].fb     605.6252     0.0    180.6964   424.9288       0.0000 flopen_WIDTH64_5
+lsu/bus.dcache.ahbcacheinterface/fetchbufferbeat[7].fb     614.7743     0.0    182.2212   432.5531       0.0000 flopen_WIDTH64_4
+lsu/bus.dcache.ahbcacheinterface/genblk3.HWSTRBReg      77.0056     0.0     24.1437    52.8620       0.0000 flopen_WIDTH8
+lsu/bus.dcache.ahbcacheinterface/genblk3.busswbytemask      53.6244     0.0     53.6244     0.0000       0.0000 swbytemask_WORDLEN64
+lsu/bus.dcache.ahbcacheinterface/localadrmux     456.1885     0.0    456.1885     0.0000       0.0000 mux2_WIDTH56_0
+lsu/bus.dcache.ahbcacheinterface/sizemux       8.6409     0.0      8.6409     0.0000       0.0000 mux2_WIDTH3_2
+lsu/bus.dcache.ahbcacheinterface/wdreg     660.7744     0.0    218.5638   442.2106       0.0000 flopen_WIDTH64_3
+lsu/bus.dcache.dcache             1251407.4753     46.5    3522.4358      0.0000        0.0000  cache_56_512_64_6_6_4_3_64_64_0_058949
+lsu/bus.dcache.dcache/AdrSelMuxData      17.0276     0.0     17.0276      0.0000        0.0000  mux3_WIDTH6_2
+lsu/bus.dcache.dcache/AdrSelMuxLRU      48.2874     0.0      48.2874      0.0000        0.0000  mux3_WIDTH6_0
+lsu/bus.dcache.dcache/AdrSelMuxTag      21.6022     0.0      21.6022      0.0000        0.0000  mux3_WIDTH6_1
+lsu/bus.dcache.dcache/CacheBusAdrMux     382.7409     0.0    382.7409     0.0000        0.0000  mux3_WIDTH56_0
+lsu/bus.dcache.dcache/CacheWays[0]  308613.4458    11.5    2960.2694    859.0067        0.0000  cacheway_56_64_512_44_6_6_0_058949_0
+lsu/bus.dcache.dcache/CacheWays[0]/CacheTagMem   16414.7404     0.6      2.0332     0.0000       0.0000 ram1p1rwe_1_64_44_0
+lsu/bus.dcache.dcache/CacheWays[0]/CacheTagMem/genblk1.sram1B   16412.7072     0.6   1473.5269  1724.1130   13215.0674 ram1p1rwbe_64x44_0
+lsu/bus.dcache.dcache/CacheWays[0]/flushlogic.selectedmux       3.5580     0.0      3.5580     0.0000       0.0000 mux3_WIDTH1_0
+lsu/bus.dcache.dcache/CacheWays[0]/flushlogic.seltagmux       2.0332     0.0      2.0332     0.0000       0.0000 mux2_WIDTH1_0
+lsu/bus.dcache.dcache/CacheWays[0]/word[0].wordram.CacheDataMem   72092.3794     2.7     20.3315     0.0000       0.0000 ram1p1rwbe_1_64_128_3
+lsu/bus.dcache.dcache/CacheWays[0]/word[0].wordram.CacheDataMem/genblk1.sram1A   72072.0479     2.7     47.0166     0.0000   72025.0312 ram1p1rwbe_64x128_3
+lsu/bus.dcache.dcache/CacheWays[0]/word[1].wordram.CacheDataMem   72087.0424     2.7     15.5028     0.0000       0.0000 ram1p1rwbe_1_64_128_2
+lsu/bus.dcache.dcache/CacheWays[0]/word[1].wordram.CacheDataMem/genblk1.sram1A   72071.5396     2.7     46.5084     0.0000   72025.0312 ram1p1rwbe_64x128_2
+lsu/bus.dcache.dcache/CacheWays[0]/word[2].wordram.CacheDataMem   72099.4954     2.7     19.0608     0.0000       0.0000 ram1p1rwbe_1_64_128_1
+lsu/bus.dcache.dcache/CacheWays[0]/word[2].wordram.CacheDataMem/genblk1.sram1A   72080.4346     2.7     55.4034     0.0000   72025.0312 ram1p1rwbe_64x128_1
+lsu/bus.dcache.dcache/CacheWays[0]/word[3].wordram.CacheDataMem   72094.9209     2.7     19.3149     0.0000       0.0000 ram1p1rwbe_1_64_128_0
+lsu/bus.dcache.dcache/CacheWays[0]/word[3].wordram.CacheDataMem/genblk1.sram1A   72075.6059     2.7     50.5747     0.0000   72025.0312 ram1p1rwbe_64x128_0
+lsu/bus.dcache.dcache/CacheWays[1]  309003.5568    11.5    3251.7726    859.0067        0.0000  cacheway_56_64_512_44_6_6_0_058949_1
+lsu/bus.dcache.dcache/CacheWays[1]/CacheTagMem   16406.3536     0.6      0.0000     0.0000       0.0000 ram1p1rwe_1_64_44_1
+lsu/bus.dcache.dcache/CacheWays[1]/CacheTagMem/genblk1.sram1B   16406.3536     0.6   1470.7313  1720.5549   13215.0674 ram1p1rwbe_64x44_1
+lsu/bus.dcache.dcache/CacheWays[1]/flushlogic.selectedmux       3.5580     0.0      3.5580     0.0000       0.0000 mux3_WIDTH1_1
+lsu/bus.dcache.dcache/CacheWays[1]/flushlogic.seltagmux       2.0332     0.0      2.0332     0.0000       0.0000 mux2_WIDTH1_1
+lsu/bus.dcache.dcache/CacheWays[1]/word[0].wordram.CacheDataMem   72124.6557     2.7     17.7901     0.0000       0.0000 ram1p1rwbe_1_64_128_7
+lsu/bus.dcache.dcache/CacheWays[1]/word[0].wordram.CacheDataMem/genblk1.sram1A   72106.8656     2.7     81.8344     0.0000   72025.0312 ram1p1rwbe_64x128_7
+lsu/bus.dcache.dcache/CacheWays[1]/word[1].wordram.CacheDataMem   72119.3187     2.7     17.7901     0.0000       0.0000 ram1p1rwbe_1_64_128_6
+lsu/bus.dcache.dcache/CacheWays[1]/word[1].wordram.CacheDataMem/genblk1.sram1A   72101.5286     2.7     76.4973     0.0000   72025.0312 ram1p1rwbe_64x128_6
+lsu/bus.dcache.dcache/CacheWays[1]/word[2].wordram.CacheDataMem   72108.8988     2.7     19.0608     0.0000       0.0000 ram1p1rwbe_1_64_128_5
+lsu/bus.dcache.dcache/CacheWays[1]/word[2].wordram.CacheDataMem/genblk1.sram1A   72089.8380     2.7     64.8067     0.0000   72025.0312 ram1p1rwbe_64x128_5
+lsu/bus.dcache.dcache/CacheWays[1]/word[3].wordram.CacheDataMem   72127.9596     2.7     17.7901     0.0000       0.0000 ram1p1rwbe_1_64_128_4
+lsu/bus.dcache.dcache/CacheWays[1]/word[3].wordram.CacheDataMem/genblk1.sram1A   72110.1695     2.7     85.1382     0.0000   72025.0312 ram1p1rwbe_64x128_4
+lsu/bus.dcache.dcache/CacheWays[2]  308696.2967    11.5    3070.8220    859.0067        0.0000  cacheway_56_64_512_44_6_6_0_058949_2
+lsu/bus.dcache.dcache/CacheWays[2]/CacheTagMem   16396.6962     0.6      0.0000     0.0000       0.0000 ram1p1rwe_1_64_44_2
+lsu/bus.dcache.dcache/CacheWays[2]/CacheTagMem/genblk1.sram1B   16396.6962     0.6   1462.5987  1719.0301   13215.0674 ram1p1rwbe_64x44_2
+lsu/bus.dcache.dcache/CacheWays[2]/flushlogic.selectedmux       3.3039     0.0      3.3039     0.0000       0.0000 mux3_WIDTH1_2
+lsu/bus.dcache.dcache/CacheWays[2]/flushlogic.seltagmux       2.0332     0.0      2.0332     0.0000       0.0000 mux2_WIDTH1_2
+lsu/bus.dcache.dcache/CacheWays[2]/word[0].wordram.CacheDataMem   72103.0535     2.7     19.0608     0.0000       0.0000 ram1p1rwbe_1_64_128_11
+lsu/bus.dcache.dcache/CacheWays[2]/word[0].wordram.CacheDataMem/genblk1.sram1A   72083.9927     2.7     58.9614     0.0000   72025.0312 ram1p1rwbe_64x128_11
+lsu/bus.dcache.dcache/CacheWays[2]/word[1].wordram.CacheDataMem   72082.9761     2.7     17.7901     0.0000       0.0000 ram1p1rwbe_1_64_128_10
+lsu/bus.dcache.dcache/CacheWays[2]/word[1].wordram.CacheDataMem/genblk1.sram1A   72065.1860     2.7     40.1548     0.0000   72025.0312 ram1p1rwbe_64x128_10
+lsu/bus.dcache.dcache/CacheWays[2]/word[2].wordram.CacheDataMem   72086.0258     2.7     20.3315     0.0000       0.0000 ram1p1rwbe_1_64_128_9
+lsu/bus.dcache.dcache/CacheWays[2]/word[2].wordram.CacheDataMem/genblk1.sram1A   72065.6943     2.7     40.6630     0.0000   72025.0312 ram1p1rwbe_64x128_9
+lsu/bus.dcache.dcache/CacheWays[2]/word[3].wordram.CacheDataMem   72092.3794     2.7     20.5857     0.0000       0.0000 ram1p1rwbe_1_64_128_8
+lsu/bus.dcache.dcache/CacheWays[2]/word[3].wordram.CacheDataMem/genblk1.sram1A   72071.7937     2.7     46.7625     0.0000   72025.0312 ram1p1rwbe_64x128_8
+lsu/bus.dcache.dcache/CacheWays[3]  308662.7497    11.5    2980.0926    859.0067        0.0000  cacheway_56_64_512_44_6_6_0_058949_3
+lsu/bus.dcache.dcache/CacheWays[3]/CacheTagMem   16418.5526     0.6      0.0000     0.0000       0.0000 ram1p1rwe_1_64_44_3
+lsu/bus.dcache.dcache/CacheWays[3]/CacheTagMem/genblk1.sram1B   16418.5526     0.6   1478.3556  1725.1295   13215.0674 ram1p1rwbe_64x44_3
+lsu/bus.dcache.dcache/CacheWays[3]/flushlogic.selectedmux       3.5580     0.0      3.5580     0.0000       0.0000 mux3_WIDTH1_3
+lsu/bus.dcache.dcache/CacheWays[3]/flushlogic.seltagmux       2.0332     0.0      2.0332     0.0000       0.0000 mux2_WIDTH1_3
+lsu/bus.dcache.dcache/CacheWays[3]/word[0].wordram.CacheDataMem   72098.9872     2.7     17.7901     0.0000       0.0000 ram1p1rwbe_1_64_128_15
+lsu/bus.dcache.dcache/CacheWays[3]/word[0].wordram.CacheDataMem/genblk1.sram1A   72081.1971     2.7     56.1658     0.0000   72025.0312 ram1p1rwbe_64x128_15
+lsu/bus.dcache.dcache/CacheWays[3]/word[1].wordram.CacheDataMem   72086.2800     2.7     15.2486     0.0000       0.0000 ram1p1rwbe_1_64_128_14
+lsu/bus.dcache.dcache/CacheWays[3]/word[1].wordram.CacheDataMem/genblk1.sram1A   72071.0313     2.7     46.0001     0.0000   72025.0312 ram1p1rwbe_64x128_14
+lsu/bus.dcache.dcache/CacheWays[3]/word[2].wordram.CacheDataMem   72094.1584     2.7     17.7901     0.0000       0.0000 ram1p1rwbe_1_64_128_13
+lsu/bus.dcache.dcache/CacheWays[3]/word[2].wordram.CacheDataMem/genblk1.sram1A   72076.3683     2.7     51.3371     0.0000   72025.0312 ram1p1rwbe_64x128_13
+lsu/bus.dcache.dcache/CacheWays[3]/word[3].wordram.CacheDataMem   72120.0811     2.7     20.3315     0.0000       0.0000 ram1p1rwbe_1_64_128_12
+lsu/bus.dcache.dcache/CacheWays[3]/word[3].wordram.CacheDataMem/genblk1.sram1A   72099.7496     2.7     74.7183     0.0000   72025.0312 ram1p1rwbe_64x128_12
+lsu/bus.dcache.dcache/EarlyReturnMux    1937.0856     0.1   1937.0856     0.0000        0.0000  mux2_WIDTH512_0
+lsu/bus.dcache.dcache/ReadDataAOMux    2685.0313     0.1   2685.0313      0.0000        0.0000  or_rows_ROWS4_COLS512_0
+lsu/bus.dcache.dcache/TagAOMux        158.3317      0.0     158.3317      0.0000        0.0000  or_rows_ROWS4_COLS44_0
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[0].WriteDataMux      41.9338     0.0     41.9338     0.0000       0.0000 mux2_WIDTH8_64
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[10].WriteDataMux      43.2045     0.0     43.2045     0.0000       0.0000 mux2_WIDTH8_54
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[11].WriteDataMux      54.3868     0.0     54.3868     0.0000       0.0000 mux2_WIDTH8_53
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[12].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_52
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[13].WriteDataMux      40.6630     0.0     40.6630     0.0000       0.0000 mux2_WIDTH8_51
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[14].WriteDataMux      21.6022     0.0     21.6022     0.0000       0.0000 mux2_WIDTH8_50
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[15].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_49
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[16].WriteDataMux      21.6022     0.0     21.6022     0.0000       0.0000 mux2_WIDTH8_48
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[17].WriteDataMux      52.0995     0.0     52.0995     0.0000       0.0000 mux2_WIDTH8_47
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[18].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_46
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[19].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_45
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[1].WriteDataMux      28.2100     0.0     28.2100     0.0000       0.0000 mux2_WIDTH8_63
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[20].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_44
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[21].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_43
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[22].WriteDataMux      29.2266     0.0     29.2266     0.0000       0.0000 mux2_WIDTH8_42
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[23].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_41
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[24].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_40
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[25].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_39
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[26].WriteDataMux      21.6022     0.0     21.6022     0.0000       0.0000 mux2_WIDTH8_38
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[27].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_37
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[28].WriteDataMux      21.6022     0.0     21.6022     0.0000       0.0000 mux2_WIDTH8_36
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[29].WriteDataMux      22.1105     0.0     22.1105     0.0000       0.0000 mux2_WIDTH8_35
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[2].WriteDataMux      21.6022     0.0     21.6022     0.0000       0.0000 mux2_WIDTH8_62
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[30].WriteDataMux      21.6022     0.0     21.6022     0.0000       0.0000 mux2_WIDTH8_34
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[31].WriteDataMux      23.3812     0.0     23.3812     0.0000       0.0000 mux2_WIDTH8_33
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[32].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_32
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[33].WriteDataMux      41.9338     0.0     41.9338     0.0000       0.0000 mux2_WIDTH8_31
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[34].WriteDataMux      42.1879     0.0     42.1879     0.0000       0.0000 mux2_WIDTH8_30
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[35].WriteDataMux      35.3260     0.0     35.3260     0.0000       0.0000 mux2_WIDTH8_29
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[36].WriteDataMux      21.6022     0.0     21.6022     0.0000       0.0000 mux2_WIDTH8_28
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[37].WriteDataMux      37.3592     0.0     37.3592     0.0000       0.0000 mux2_WIDTH8_27
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[38].WriteDataMux      41.9338     0.0     41.9338     0.0000       0.0000 mux2_WIDTH8_26
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[39].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_25
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[3].WriteDataMux      38.1216     0.0     38.1216     0.0000       0.0000 mux2_WIDTH8_61
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[40].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_24
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[41].WriteDataMux      39.6465     0.0     39.6465     0.0000       0.0000 mux2_WIDTH8_23
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[42].WriteDataMux      30.7514     0.0     30.7514     0.0000       0.0000 mux2_WIDTH8_22
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[43].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_21
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[44].WriteDataMux      21.6022     0.0     21.6022     0.0000       0.0000 mux2_WIDTH8_20
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[45].WriteDataMux      41.9338     0.0     41.9338     0.0000       0.0000 mux2_WIDTH8_19
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[46].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_18
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[47].WriteDataMux      41.9338     0.0     41.9338     0.0000       0.0000 mux2_WIDTH8_17
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[48].WriteDataMux      47.0166     0.0     47.0166     0.0000       0.0000 mux2_WIDTH8_16
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[49].WriteDataMux      41.9338     0.0     41.9338     0.0000       0.0000 mux2_WIDTH8_15
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[4].WriteDataMux      41.9338     0.0     41.9338     0.0000       0.0000 mux2_WIDTH8_60
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[50].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_14
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[51].WriteDataMux      21.6022     0.0     21.6022     0.0000       0.0000 mux2_WIDTH8_13
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[52].WriteDataMux      21.6022     0.0     21.6022     0.0000       0.0000 mux2_WIDTH8_12
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[53].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_11
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[54].WriteDataMux      41.9338     0.0     41.9338     0.0000       0.0000 mux2_WIDTH8_10
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[55].WriteDataMux      41.9338     0.0     41.9338     0.0000       0.0000 mux2_WIDTH8_9
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[56].WriteDataMux      47.0166     0.0     47.0166     0.0000       0.0000 mux2_WIDTH8_8
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[57].WriteDataMux      39.3923     0.0     39.3923     0.0000       0.0000 mux2_WIDTH8_7
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[58].WriteDataMux      23.3812     0.0     23.3812     0.0000       0.0000 mux2_WIDTH8_6
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[59].WriteDataMux      52.0995     0.0     52.0995     0.0000       0.0000 mux2_WIDTH8_5
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[5].WriteDataMux      50.0664     0.0     50.0664     0.0000       0.0000 mux2_WIDTH8_59
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[60].WriteDataMux      28.2100     0.0     28.2100     0.0000       0.0000 mux2_WIDTH8_4
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[61].WriteDataMux      23.3812     0.0     23.3812     0.0000       0.0000 mux2_WIDTH8_3
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[62].WriteDataMux      21.6022     0.0     21.6022     0.0000       0.0000 mux2_WIDTH8_2
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[63].WriteDataMux      22.8730     0.0     22.8730     0.0000       0.0000 mux2_WIDTH8_1
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[6].WriteDataMux      52.0995     0.0     52.0995     0.0000       0.0000 mux2_WIDTH8_58
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[7].WriteDataMux      52.0995     0.0     52.0995     0.0000       0.0000 mux2_WIDTH8_57
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[8].WriteDataMux      23.6354     0.0     23.6354     0.0000       0.0000 mux2_WIDTH8_56
+lsu/bus.dcache.dcache/WriteSelLogic.genblk1[9].WriteDataMux      41.9338     0.0     41.9338     0.0000       0.0000 mux2_WIDTH8_55
+lsu/bus.dcache.dcache/cachefsm        191.3704      0.0     164.9395     19.8232        0.0000  cachefsm_READ_ONLY_CACHE0
+lsu/bus.dcache.dcache/cachefsm/resetDelayReg       6.6077     0.0      0.0000     6.6077       0.0000 flop_WIDTH1_0
+lsu/bus.dcache.dcache/flushlogic.FlushAdrReg      62.0111     0.0     22.3647    39.6465       0.0000 flopenr_WIDTH6
+lsu/bus.dcache.dcache/flushlogic.FlushWayReg      41.1713     0.0     14.7404    26.4310       0.0000 flopenl_WIDTH4
+lsu/bus.dcache.dcache/genblk2.WordAdrMux       8.8950     0.0      8.8950     0.0000       0.0000 mux2_WIDTH3_3
+lsu/bus.dcache.dcache/subcachelineread    1138.5651     0.0   1138.5651     0.0000       0.0000 subcachelineread_LINELEN512_WORDLEN64_MUXINTERVAL64
+lsu/bus.dcache.dcache/vict.cacheLRU    4180.1606     0.2   2792.7884   1270.2118        0.0000  cacheLRU_NUMWAYS4_SETLEN6_NUMSETS64_0
+lsu/bus.dcache.dcache/vict.cacheLRU/CurrLRUReg      20.3315     0.0      0.0000    20.3315       0.0000 flop_WIDTH3_0
+lsu/bus.dcache.dcache/vict.cacheLRU/FirstZeroEncoder       8.3868     0.0      8.3868     0.0000       0.0000 priorityonehot_N4_0
+lsu/bus.dcache.dcache/vict.cacheLRU/FirstZeroWayEncoder       7.8785     0.0      7.8785     0.0000       0.0000 binencoder_N4_0
+lsu/bus.dcache.dcache/vict.cacheLRU/ReadLRUmux      28.9724     0.0     28.9724     0.0000       0.0000 mux2_WIDTH3_0
+lsu/bus.dcache.dcache/vict.cacheLRU/VictimMux      19.5691     0.0     19.5691     0.0000       0.0000 mux2_WIDTH2_0
+lsu/bus.dcache.dcache/vict.cacheLRU/WayMuxEnc       8.8950     0.0      8.8950     0.0000       0.0000 mux2_WIDTH2_1
+lsu/bus.dcache.dcache/vict.cacheLRU/decoder      12.1989     0.0     12.1989     0.0000       0.0000 decoder_BINARY_BITS2_0
+lsu/bus.dcache.dcache/vict.cacheLRU/genblk3.LRUMuxes[0]       2.5414     0.0      2.5414     0.0000       0.0000 mux2_WIDTH1_10
+lsu/bus.dcache.dcache/vict.cacheLRU/genblk3.LRUMuxes[1]       2.5414     0.0      2.5414     0.0000       0.0000 mux2_WIDTH1_11
+lsu/bus.dcache.dcache/vict.cacheLRU/hitwayencoder       5.8453     0.0      5.8453     0.0000       0.0000 binencoder_N4_1
+lsu/dmmu.dmmu                         509.3046      0.0      92.5084      0.0000        0.0000  mmu_0_0_058949
+lsu/dmmu.dmmu/pmachecker              416.7962      0.0      16.7735      0.0000        0.0000  pmachecker__058949_0
+lsu/dmmu.dmmu/pmachecker/adrdecs      400.0227      0.0      15.2486      0.0000        0.0000  adrdecs__058949_0
+lsu/dmmu.dmmu/pmachecker/adrdecs/clintdec      49.5581     0.0     49.5581     0.0000       0.0000 adrdec_PA_BITS56_6
+lsu/dmmu.dmmu/pmachecker/adrdecs/ddr4dec      40.9172     0.0     40.9172     0.0000       0.0000 adrdec_PA_BITS56_9
+lsu/dmmu.dmmu/pmachecker/adrdecs/gpiodec      63.0277     0.0     63.0277     0.0000       0.0000 adrdec_PA_BITS56_5
+lsu/dmmu.dmmu/pmachecker/adrdecs/plicdec      43.2045     0.0     43.2045     0.0000       0.0000 adrdec_PA_BITS56_3
+lsu/dmmu.dmmu/pmachecker/adrdecs/pwmdec      63.0277     0.0     63.0277     0.0000       0.0000 adrdec_PA_BITS56_0
+lsu/dmmu.dmmu/pmachecker/adrdecs/spidec      57.1824     0.0     57.1824     0.0000       0.0000 adrdec_PA_BITS56_1
+lsu/dmmu.dmmu/pmachecker/adrdecs/uartdec      67.8564     0.0     67.8564     0.0000       0.0000 adrdec_PA_BITS56_4
+lsu/readdataselmux                    130.1217      0.0     130.1217      0.0000        0.0000  mux2_WIDTH64_25
+lsu/subwordread                       435.8570      0.0     286.9286      0.0000        0.0000  subwordread__058949
+lsu/subwordread/bytemux                20.3315      0.0      20.3315      0.0000        0.0000  mux2_WIDTH8_0
+lsu/subwordread/genblk3.wordmux        86.4090      0.0      86.4090      0.0000        0.0000  mux2_WIDTH32_0
+lsu/subwordread/halfwordmux            42.1879      0.0      42.1879      0.0000        0.0000  mux2_WIDTH16
+lsu/subwordwrite                      280.3208      0.0     280.3208      0.0000        0.0000  subwordwrite_LLEN64
+lsu/swbytemask                         61.5028      0.0      61.5028      0.0000        0.0000  swbytemask_64_0
+mdu.mdu                             74402.6886      2.8    1796.0357      0.0000        0.0000  mdu__058949
+mdu.mdu/MDUResultWReg                 610.7080      0.0     183.2378    427.4702        0.0000  flopenrc_WIDTH64_11
+mdu.mdu/W64MReg                        12.7072      0.0       6.0995      6.6077        0.0000  flopenrc_WIDTH1_20
+mdu.mdu/div.div                     12074.1273      0.4     557.3378     53.8785        0.0000  div__058949
+mdu.mdu/div.div/Div0MReg               27.4476      0.0       7.6243     19.8232        0.0000  flopen_WIDTH3
+mdu.mdu/div.div/dabsmux               418.3210      0.0     418.3210      0.0000        0.0000  mux2_WIDTH64_7
+mdu.mdu/div.div/dabsreg               955.0732      0.0     529.6361    425.4371        0.0000  flopen_WIDTH64_0
+mdu.mdu/div.div/genblk2[0].divstep    2013.3288     0.1       0.0000      0.0000        0.0000  divstep_XLEN64_1
+mdu.mdu/div.div/genblk2[0].divstep/wdsub    1467.1733     0.1   1467.1733     0.0000       0.0000 adder_WIDTH65_1
+mdu.mdu/div.div/genblk2[0].divstep/wrestoremux     546.1555     0.0    546.1555     0.0000       0.0000 mux2_WIDTH64_1
+mdu.mdu/div.div/genblk2[1].divstep    2293.1413     0.1       0.0000      0.0000        0.0000  divstep_XLEN64_0
+mdu.mdu/div.div/genblk2[1].divstep/wdsub    1664.6432     0.1   1664.6432     0.0000       0.0000 adder_WIDTH65_0
+mdu.mdu/div.div/genblk2[1].divstep/wrestoremux     628.4981     0.0    628.4981     0.0000       0.0000 mux2_WIDTH64_0
+mdu.mdu/div.div/negd                  506.2548      0.0     506.2548      0.0000        0.0000  neg_WIDTH64_3
+mdu.mdu/div.div/negx                  545.3930      0.0     545.3930      0.0000        0.0000  neg_WIDTH64_2
+mdu.mdu/div.div/qmux                  358.5972      0.0     358.5972      0.0000        0.0000  mux3_WIDTH64_2
+mdu.mdu/div.div/qneg                  473.2161      0.0     473.2161      0.0000        0.0000  neg_WIDTH64_1
+mdu.mdu/div.div/remmux                240.1661      0.0     240.1661      0.0000        0.0000  mux3_WIDTH64_1
+mdu.mdu/div.div/rv64.dinmux           125.5471      0.0     125.5471      0.0000        0.0000  mux2_WIDTH64_8
+mdu.mdu/div.div/rv64.xinmux           231.7793      0.0     231.7793      0.0000        0.0000  mux2_WIDTH64_9
+mdu.mdu/div.div/wmux                  243.9782      0.0     243.9782      0.0000        0.0000  mux2_WIDTH64_6
+mdu.mdu/div.div/wneg                  474.4868      0.0     474.4868      0.0000        0.0000  neg_WIDTH64_0
+mdu.mdu/div.div/wreg                  994.9738      0.0     557.8461    437.1277        0.0000  flopen_WIDTH64_2
+mdu.mdu/div.div/xabsmux               240.6744      0.0     240.6744      0.0000        0.0000  mux3_WIDTH64_3
+mdu.mdu/div.div/xmux                  312.0888      0.0     312.0888      0.0000        0.0000  mux2_WIDTH64_5
+mdu.mdu/div.div/xreg                 1008.4434      0.0     578.4318    430.0117        0.0000  flopen_WIDTH64_1
+mdu.mdu/mul                         33690.8529      1.3   31177.8770      0.0000        0.0000  mul_XLEN64
+mdu.mdu/mul/PP1Reg                   1281.9024      0.0     392.3983    889.5040        0.0000  flopenrc_WIDTH128_3
+mdu.mdu/mul/PP2Reg                    591.9014      0.0     175.6135    416.2879        0.0000  flopenrc_WIDTH128_2
+mdu.mdu/mul/PP3Reg                    595.9677      0.0     179.6798    416.2879        0.0000  flopenrc_WIDTH128_1
+mdu.mdu/mul/PP4Reg                     43.2045      0.0      16.7735     26.4310        0.0000  flopenrc_WIDTH128_0
+mdu.mdu/xaccgen.xacc                10355.6057      0.4    6545.2246   3383.1650        0.0000  xacc_XLEN64
+mdu.mdu/xaccgen.xacc/AccIdxMReg        59.7238      0.0      33.2929     26.4310        0.0000  flopenrc_WIDTH4_3
+mdu.mdu/xaccgen.xacc/DotMReg          343.3486      0.0     121.2267    222.1219        0.0000  flopenrc_WIDTH32
+mdu.mdu/xaccgen.xacc/XAccMReg          24.1437      0.0      10.4199     13.7238        0.0000  flopenrc_WIDTH2_1
+mdu.mdu/xreq.XReqMReg                  12.7072      0.0       6.0995      6.6077        0.0000  flopenrc_WIDTH1_19
+mdu.mdu/xreq.xrequant               15849.9446      0.6   15045.5788      0.0000        0.0000  xrequant_XLEN64
+mdu.mdu/xreq.xrequant/awayReg          14.9945      0.0       7.8785      7.1160        0.0000  flopenrc_WIDTH1_15
+mdu.mdu/xreq.xrequant/minminReg        17.7901      0.0      11.1823      6.6077        0.0000  flopenrc_WIDTH1_16
+mdu.mdu/xreq.xrequant/prodReg         608.1666      0.0     182.2212    425.9454        0.0000  flopenrc_WIDTH64_0
+mdu.mdu/xreq.xrequant/rightReg         65.3150      0.0      30.2431     35.0719        0.0000  flopenrc_WIDTH5_0
+mdu.mdu/xreq.xrequant/zpReg            98.0996      0.0      41.6796     56.4200        0.0000  flopenrc_WIDTH8
+priv.priv                           24617.1506      0.9      21.3481      0.0000        0.0000  privileged__058949
+priv.priv/csr                       23973.9121      0.9    2079.9145      0.0000        0.0000  csr__058949
+priv.priv/csr/CSRValWReg              806.1448      0.0     383.2491    422.8956        0.0000  flopenrc_WIDTH64_1
+priv.priv/csr/counters              16556.9735      0.6   12297.0116   4259.9619        0.0000  csrc__058949
+priv.priv/csr/csri                     58.7073      0.0      38.8840     19.8232        0.0000  csri__058949
+priv.priv/csr/csrm                   3946.0939      0.1    1319.0074      0.0000        0.0000  csrm__058949
+priv.priv/csr/csrm/MCAUSEreg           59.4697      0.0      19.8232     39.6465        0.0000  flopenr_WIDTH64_2
+priv.priv/csr/csrm/MCOUNTINHIBITreg      70.1437     0.0     29.9890     40.1548        0.0000  flopenr_WIDTH32_1
+priv.priv/csr/csrm/MEPCreg            621.1279      0.0     174.8511    446.2769        0.0000  flopenr_WIDTH64_3
+priv.priv/csr/csrm/MSCRATCHreg        600.2881      0.0     177.3925    422.8956        0.0000  flopenr_WIDTH64_4
+priv.priv/csr/csrm/MTVALreg           602.0672      0.0     179.1715    422.8956        0.0000  flopenr_WIDTH64_1
+priv.priv/csr/csrm/MTVECreg           592.1555      0.0     174.8511    417.3045        0.0000  flopenr_WIDTH64_5
+priv.priv/csr/csrm/mcounteren.MCOUNTERENreg      81.8344     0.0     35.5802    46.2542       0.0000 flopenr_WIDTH32_0
+priv.priv/csr/csrsr                   173.3262      0.0     132.6632     40.6630        0.0000  csrsr__058949
+priv.priv/csr/epcmux                  133.9339      0.0     133.9339      0.0000        0.0000  mux2_WIDTH64_10
+priv.priv/csr/tvecmux                 139.5251      0.0     139.5251      0.0000        0.0000  mux2_WIDTH64_12
+priv.priv/csr/vec.trapvecmux           79.2929      0.0      79.2929      0.0000        0.0000  mux2_WIDTH64_11
+priv.priv/pmd                         380.1994      0.0     224.6633      0.0000        0.0000  privdec__058949
+priv.priv/pmd/waitcnt.waitcountreg     146.8952     0.0      34.5636    112.3317        0.0000  flopr_WIDTH17
+priv.priv/pmd/waitedreg                 8.6409      0.0       2.0332      6.6077        0.0000  flopr_WIDTH1_0
+priv.priv/ppr                          79.2929      0.0       1.5249      0.0000        0.0000  privpiperegs
+priv.priv/ppr/faultregD                17.7901      0.0      11.1823      6.6077        0.0000  flopenrc_WIDTH4_4
+priv.priv/ppr/faultregE                29.7348      0.0      16.5194     13.2155        0.0000  flopenrc_WIDTH5_2
+priv.priv/ppr/faultregM                30.2431      0.0      16.5194     13.7238        0.0000  flopenrc_WIDTH5_1
+priv.priv/privmode                     39.6465      0.0       6.0995      0.0000        0.0000  privmode__058949
+priv.priv/privmode/privmode.privmodereg      33.5470     0.0     20.3315    13.2155       0.0000 flopenl_WIDTH2
+priv.priv/trap                        122.7516      0.0     122.7516      0.0000        0.0000  trap__058949
+--------------------------------  ------------  -------  -----------  ----------  ------------  ---------------------------------------------------
+Total                                                    218368.1496  65013.0869  2410521.5391
+
+
+Area of detected synthetic parts
+--------------------------------
+  No DW parts to report!
+
+Estimated area of ungrouped synthetic parts
+-------------------------------------------
+                                        Estimated  Perc. of
+  Module               Implem.  Count        Area cell area
+  -------------------- -------  ----- ----------- ---------
+  DP_OP_16J13_122_6994     str      1   1282.9198      0.0%
+  DP_OP_17J31_122_8164     str      1   1680.1760      0.1%
+  DP_OP_38J30_122_5148     str      1   4076.0020      0.2%
+  DP_OP_39J32_122_257      str      1   1879.3943      0.1%
+  DP_OP_40J32_123_8814     str      1    927.3696      0.0%
+  DP_OP_41J32_124_2668     str      1   3904.2007      0.1%
+  DW01_add             apparch      1    380.1994      0.0%
+  DW01_add              pparch     14  11840.3903      0.4%
+  DW01_dec             apparch      3     73.7018      0.0%
+  DW01_inc             apparch      4     37.8675      0.0%
+  DW01_inc              pparch      1    583.4934      0.0%
+  DW01_sub             apparch      1     19.3149      0.0%
+  DW01_sub              pparch      4   2336.2331      0.1%
+  DW_cmp               apparch     49   1151.9334      0.0%
+  DW_leftsh               astr     12    982.7219      0.0%
+  DW_mult_tc            pparch      1   8412.1875      0.3%
+  DW_mult_uns           pparch      1  30499.6582      1.1%
+  DW_rightsh              astr      2   2911.4544      0.1%
+  -------------------- -------  ----- ----------- ---------
+  DP_OP Subtotal:                   6  13750.0623      0.5%
+  Total:                           99  72979.2179      2.7%
+
+Subtotal of datapath(DP_OP) cell area:  13750.0623  0.5%  (estimated)
+Total synthetic cell area:              72979.2179  2.7%  (estimated)
+
+1

@@ -1,0 +1,965 @@
+% Build with pdfLaTeX twice, or latexmk -pdf main.tex. Figures are drawn here.
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb,booktabs,cite}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+\definecolor{ink}{HTML}{193B59}
+\definecolor{teal}{HTML}{007872}
+\definecolor{rust}{HTML}{AE4819}
+\newcommand{\op}[1]{\texttt{#1}}
+\newcommand{\speed}[1]{\ensuremath{#1\times}}
+\newcommand{\dcache}{D-cache}
+\newcommand{\areaunit}{\ensuremath{\mu\mathrm{m}^2}}
+\newcommand{\units}[2]{\ensuremath{#1\,\mathrm{#2}}}
+\newcommand{\smalltab}{\centering\footnotesize\setlength{\tabcolsep}{3.5pt}\renewcommand{\arraystretch}{1.12}}
+
+\begin{document}
+\title{Where the Cycles Go: Accelerating W8A8 DeiT-Tiny\\
+on a Bare-Metal RV64IMC CV-Wally Core}
+\author{\IEEEauthorblockN{Advanced Computer Architecture Project}
+\IEEEauthorblockA{National Tsing Hua University}}
+\maketitle
+
+\begin{abstract}
+Can a small integer processor accelerate a transformer without a vector
+unit? We implement a quantized DeiT-Tiny classifier as a static C program
+and extend CV-Wally with an eight-lane dot product, fixed-point
+requantization, pointer-updating loads and sixteen local accumulators.
+An incremental experiment on a fully connected tile reduces cycles from
+49,192 to 8,098 with packed arithmetic and to 6,718 with hardware
+requantization. Across the entire graph, Spike measures a \speed{24.38}
+instruction reduction. A separate estimate from cycle-accurate RTL
+simulation with two 16\,KiB caches gives a \speed{21.11} cycle speedup
+over scalar reference code. In hierarchical SAED32 synthesis with SRAM,
+the extended processor adds 1.57\% cell area, or 17.25\% excluding
+macros; its estimated clock limit falls from 437.2 to 407.7\,MHz.
+Two further experiments expose the limits of instruction throughput:
+prefetching removes a third of demand misses but saves only 0.7\% of
+cycles, and limited dual issue saves 644 cycles on an aligned matrix
+tile but cannot recover its 799-cycle scheduling overhead.
+We distinguish numerical equivalence,
+task accuracy, instruction counts, RTL cycles and synthesis estimates
+throughout.
+\end{abstract}
+
+\begin{IEEEkeywords}
+RISC-V, quantized inference, instruction-set extensions, memory hierarchy
+\end{IEEEkeywords}
+
+\section{Introduction}
+DeiT-Tiny~\cite{deit} is a useful stress test for an embedded integer
+core. Its weight matrices are too large for a small first-level cache,
+but a single packed operand fits in a 64-bit register. A dot-product
+instruction should therefore help. It is less obvious whether the next
+unit of hardware should accelerate rounding, reduce address arithmetic,
+hold partial sums, or overlap memory traffic with computation.
+
+We study that choice on CV-Wally~\cite{wally}, a configurable in-order
+RISC-V processor. Our baseline implements RV64IMC, with counters and CSR
+access for measurement. There is no floating-point or vector unit.
+The baseline and accelerated programs compute the same signed INT8
+graph. In particular, we do not replace normalization or attention with
+floating-point library calls or omit them from the model totals.
+
+Three comparisons guide the design. First, we separate software
+blocking from arithmetic hardware, and the dot product from
+requantization. Second, we compare instruction reductions with cycles
+on a core that experiences cache misses, hazards and branches. Third,
+we compare synthesis results at a common timing constraint, including
+the cache arrays required for the last two designs. This last distinction
+matters: a cache-free processor cannot measure a prefetcher inside its
+data cache, regardless of whether the prefetch option is enabled.
+
+The main result is a choice between designs rather than a single peak
+number. B8 on X7 has a measured implementation cost and a large reduction
+in estimated cycles. X9 saves a further 5.26 million cycles per inference
+on the same binary. X10 is a separate experiment on X7, not a cumulative
+extension of X9. Its failure to improve a warm matrix tile helps identify
+where additional work would be worthwhile.
+
+\section{Workload and Experimental Method}
+\subsection{From a quantized graph to bare metal}
+The model has approximately 5.7 million parameters. A $224\times224$
+image produces 196 patch tokens plus a class token. Twelve encoder
+blocks operate on 197 rows of width 192; three attention heads each
+have width 64. The feed-forward network expands the channel dimension
+to 768 and contracts it to 192. We count one scalar product accumulated
+into a sum as one MAC. The graph requires 1,253,683,200 useful MACs;
+padded operations are excluded from this denominator.
+
+The input artifact is the repository's W8A8 pilot FlatBuffer, not the
+separate 300-image calibration export. The offline converter extracts
+operator options, quantization scales, zero points and constant tensors.
+It emits a static schedule of 648 operators, constant arrays, and offsets
+into an activation arena. The planner reuses storage after the last
+consumer of a tensor and aliases reshapes instead of copying them.
+The generated arena shrinks from 18,066,328 to 340,416 bytes.
+An alternate allocation that retains intermediates makes it possible
+to find the first differing tensor before testing the reuse plan.
+Neither a graph interpreter nor dynamic allocation is needed on target.
+
+Weights and activations use signed eight-bit storage; reductions use
+wider intermediates. For vectors $a,w$ with zero points $z_a,z_w$,
+the integer reduction before scaling is
+\begin{align}
+y &= b+\sum_{i=0}^{K-1} (a_i-z_a)(w_i-z_w) \nonumber\\
+  &= b+\sum_i a_iw_i-z_a\sum_i w_i-z_w\sum_i a_i+K z_a z_w .
+\label{eq:zp}
+\end{align}
+With symmetric constant weights, the weight-sum term can be absorbed
+into the bias. For two runtime matrices, row and column sums can be
+reused across outputs. The hot loop then needs signed byte products,
+not a zero-point subtraction in every lane. Equation~\ref{eq:zp} also
+explains why a fused multiply alone would not implement the entire layer.
+
+\begin{table}[t]
+\caption{Evaluation chain. Each row states the change, not a new baseline.
+X1MAC is an ablation; the last two rows are alternatives.}
+\label{tab:chain}
+\smalltab
+\begin{tabular}{@{}lp{0.76\columnwidth}@{}}
+\toprule
+ID & Change and comparison \\
+\midrule
+B0 & Scalar integer reference, compiled at \op{-O2}.\\
+B1 & Register-blocked scalar GEMM and zero-point corrections.\\
+X1MAC & B1 with packed dot products; keep software scaling.\\
+X1 & Add hardware requantization to X1MAC.\\
+B2 & Specialize frequent elementwise broadcast patterns.\\
+X3/X4 & Fuse pointer update with load; forward the pointer in X4.\\
+B5 & Specialize reductions, elementwise kernels and data movement.\\
+B6 & Tile weights over output channels for the \dcache.\\
+X7 & Add local accumulators; enlarge the register tile.\\
+B8 & Use X7 in attention and simplify output processing.\\
+\midrule
+X9 & B8 binary, X7 core plus eight-stream data prefetch.\\
+X10 & X7 plus restricted issue of a load and an independent MAC.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Which experiment answers which question?}
+Table~\ref{tab:chain} separates kernel changes (B) from hardware changes
+(X). We build freestanding LP64 binaries with the RISC-V GCC 13.2
+toolchain, \op{rv64imc\_zicsr}, \op{-O2} for the model, a linker script,
+startup code and a testbench output device. The host prepares reference
+data; it does not perform any part of target inference during timing.
+
+\paragraph{ISA experiment}
+Spike~\cite{spike} executes all 648 operators and the custom instruction
+handlers. We difference \op{minstret} around each operator and sum the
+differences. A separate PC histogram joined to disassembly measures
+instruction classes and binary size. Its window also includes startup,
+printing and checks, so it is slightly larger. We use each window's own
+denominator. Spike's cycle counter in this setup tracks retired
+instructions and cannot measure cache stalls or dual issue.
+
+\paragraph{RTL experiment}
+Synopsys VCS runs the processor and bare-metal test programs. Early
+instruction tests and the FC tile use the \op{rv64imc} configuration
+with single-cycle instruction ROM and tightly integrated data memory.
+This isolates pipeline hazards. For the main results we instead use
+\op{rv64imc\_mem}: separate 16\,KiB, four-way instruction and data
+caches, 64-byte lines, write-back data, and 16\,MiB of RAM on a
+64-bit AHB bus. A line fetch costs approximately $30+7=37$ cycles
+before controller overhead: the first beat takes 30 cycles and each
+of the next seven takes one. This is a fixed-latency memory model,
+not a detailed DRAM controller.
+
+B0 through B6 execute on an X4-capable RTL configuration, with unused
+instructions absent from the earlier binaries. X7 and B8 use the
+accumulator core. Thus B0 denotes scalar \emph{software} in the cycle
+study; the separate bare-core synthesis establishes a hardware cost
+reference. We do not claim a cycle trace of each earlier binary on a
+separately stripped processor.
+
+\paragraph{Counter attribution}
+We sample \op{mcycle}, \op{minstret} and nine performance events at
+operator boundaries. These include data accesses, misses, fill/writeback
+cycles, instruction misses, branch mispredictions and dependency stalls.
+Event 25 counts decode waiting on a multiply-class result when Execute
+is not itself stalled. We distinguish miss \emph{rate} (misses/accesses)
+from stall \emph{share} (stall cycles/total cycles). Estimating two lost
+cycles per misprediction reflects resolution in Execute. Events may
+overlap; the residual is not a separately measured stall mechanism.
+
+\subsection{Estimating a model from a complete block}
+A full RTL run of the scalar program would require roughly 16 billion
+cycles. We execute operators 0--59 (stem and the entire first
+transformer block) and 632--647 (head, supplied with its reference
+inputs). For any additive event $E$ the estimate is
+\begin{equation}
+\widehat E=E_{0:8}+12E_{8:60}+E_{632:648},
+\label{eq:est}
+\end{equation}
+where upper indices are exclusive. Only block 0 is repeated. We compute
+CPI as $\widehat C/\widehat I$, not the mean of operator CPIs.
+For example, the X9 runs measure 79,057,294 and 3,669,610 cycles in
+the two regions. Multiplying the first number by twelve would charge
+the convolutional stem twelve times.
+
+Applying the same estimator to complete Spike traces gives signed
+instruction errors of $-0.007\%$ for B0, $+0.027\%$ for X1 and
+$-0.373\%$ for B8. The larger B8 deviation is consistent with
+data-dependent softmax table construction. Repeated shapes make this
+a useful check on the decomposition, but not an error bound on cycles.
+Cache state between consecutive blocks, weight alignment and the
+independent head start can all affect the latter.
+
+\section{Profiling Before Extending the ISA}
+\begin{table}[t]
+\caption{Whole-program Spike PC histogram. Shares are percent of
+instructions; the memory row counts dynamic loads plus stores.
+Text excludes weights.}
+\label{tab:mix}
+\smalltab
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Metric & B0 & B1 & X1MAC & X1\\
+\midrule
+Instructions (M) & 12,709.1 & 6,588.9 & 1,850.3 & 1,700.4\\
+Load (\%) & 21.57 & 17.24 & 16.78 & 16.97\\
+Store (\%) & 0.26 & 0.55 & 2.15 & 2.34\\
+Integer ALU (\%) & 53.58 & 57.92 & 61.62 & 60.47\\
+Multiply (\%) & 10.30 & 19.47 & 1.24 & 1.00\\
+Branch (\%) & 14.07 & 4.45 & 8.41 & 8.21\\
+Jump (\%) & 0.21 & 0.36 & 1.27 & 1.39\\
+Custom (\%) & 0 & 0 & 8.52 & 9.62\\
+\midrule
+Memory instr. (M) & 2,775.4 & 1,172.2 & 350.3 & 328.2\\
+Memory instr./MAC & 2.214 & 0.935 & 0.279 & 0.262\\
+Useful MAC/instr. & 0.099 & 0.190 & 0.678 & 0.737\\
+\op{.text} (bytes) & 33,384 & 35,790 & 36,040 & 35,834\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three costs stand out in Table~\ref{tab:mix}. First, B0 executes
+1.31 billion scalar multiplies and must also extend operands, update
+addresses and add partial sums. Second, its 2.78 billion memory
+instructions indicate little reuse per load. Third, 1.79 billion
+conditional branches are executed, many controlling short reductions.
+The instruction classes alone do not tell us which code to change.
+Attributing counts to graph operators places 67.7\% of B0 instructions
+in fully connected layers (FC), 22.0\% in batched matrix products
+(BMM) and 3.2\% in convolution. Together they account for 92.9\%.
+
+B1 computes multiple output rows and channels together, reusing loaded
+operands in registers. Compared with B0, dynamic branches fall from
+1,788.5 to 293.5 million and memory instructions fall by 57.8\%.
+The scalar multiply count barely moves (1,308.5 to 1,283.1 million).
+The multiply \emph{share} nearly doubles because the surrounding work
+has shrunk. This is the case for packing after blocking rather than
+crediting hardware for a software gain.
+
+The code-size tradeoff is small but measurable. B1 grows text by
+2,406 bytes over B0; X1 adds a further 44 bytes over B1. All four
+histogram binaries have 6,263,761 bytes of read-only data. Text size
+is not the instruction-cache working set: even though the binary
+exceeds 16\,KiB, the estimated B8 instruction-fill time is under
+0.1 million cycles. The frequently executed loops are much smaller
+than the entire unrolled graph schedule.
+
+\section{Instruction Semantics and Pipeline Design}
+\begin{table}[t]
+\caption{Instruction encoding. R forms share opcode \op{0x0b} and
+\op{funct7=0x2b}; the I form uses opcode \op{0x2b}.}
+\label{tab:encoding}
+\smalltab
+\begin{tabular}{@{}lccp{0.47\columnwidth}@{}}
+\toprule
+Mnemonic & Type & funct3 & Architectural destination\\
+\midrule
+\op{xqmac8} & R & 0 & Signed dot product to \op{rd}\\
+\op{xrequant} & R & 1 & Sign-extended INT8 to \op{rd}\\
+\op{xqmacc} & R & 2 & Add to accumulator indexed by \op{rd}; no integer write\\
+\op{xqmrd} & R & 3 & Read and clear accumulator indexed by \op{rs1}; \op{rs2=x0}\\
+\op{ldpi} & I & 3 & Updated pointer to \op{rs1} and loaded 64-bit word to \op{rd}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Eight products, two register reads}
+Table~\ref{tab:encoding} distinguishes the initial packed operation
+from the later stateful MAC. Let $a_i$ and $w_i$ denote signed bytes
+at bits $[8i+7:8i]$ of two XLEN-wide inputs. The first extension
+returns
+\begin{equation}
+D(a,w)=\sum_{i=0}^{7}a_iw_i,\qquad
+-130048\le D\le131072 .
+\end{equation}
+Unlike a destructive MAC, \op{xqmac8} does not read the old destination.
+The eight products and reduction fit in 19 signed bits, and the result
+is sign-extended to XLEN. Software adds it to the running sum.
+The choice avoids a third general register read for the accumulator.
+It also leaves a measurable cost: eight separate adds for every eight
+dot products in the two-row, four-channel loop.
+
+The Spike extension decodes the custom fields and executes the
+architectural operation. In RTL the integer execution unit (IEU)
+drives eight signed $8\times8$ multipliers and a reduction tree from
+forwarded operands. Its result joins the integer result path, so an
+immediately following add can use ordinary forwarding. It does not
+pass serially through the standard integer multiplier. Parallelism
+does not guarantee timing closure; the dot-product tree can itself
+become the longest path.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+ b/.style={draw=ink,rounded corners=1.5pt,align=center,minimum height=0.63cm,
+ fill=ink!4,inner sep=3pt},a/.style={-Latex,draw=ink,semithick}]
+\node[text=ink] at (0.8,0.55) {Decode};
+\node[text=ink] at (3.0,0.55) {Execute};
+\node[text=ink] at (5.26,0.55) {Memory};
+\node[text=ink] at (7.45,0.55) {Writeback};
+\foreach \x in {1.74,4.16,6.46}{\draw[gray!55,dashed] (\x,0.35)--(\x,-3.15);}
+\node[b] (rf) at (0.8,-1.24) {Register\\operands};
+\node[b] (addr) at (2.95,-0.12) {Address sum};
+\node[b] (ld) at (5.3,-0.12) {D-cache};
+\node[b,fill=teal!10] (dot) at (2.95,-1.24) {8 products\\+ reduction};
+\node[b,fill=teal!10] (acc) at (5.3,-1.24) {16 sums\\add / clear};
+\node[b,fill=rust!8] (mul) at (2.95,-2.57) {Scale shift\\$32\times32$ multiply};
+\node[b,fill=rust!8] (round) at (5.3,-2.57) {Round, add\\zero point, clip};
+\node[b] (wb) at (7.45,-1.24) {Integer\\writeback};
+\draw[a] (rf.east) -- (dot.west);
+\draw[a] (rf.north) |- (addr.west);
+\draw[a] (rf.south) |- (mul.west);
+\draw[a] (addr) -- (ld);
+\draw[a] (ld.east) -| (wb.north);
+\draw[a] (dot) -- (acc);
+\draw[a] (acc) -- node[above]{read} (wb);
+\draw[a] (mul) -- (round);
+\draw[a] (round.east) -| (wb.south);
+\draw[a] (dot.north) -- ++(0,0.21) -| ([xshift=5pt]wb.north west);
+\end{tikzpicture}
+\caption{Selected data paths, omitting bypass and control wiring.
+The plain dot product bypasses the accumulator file. The lower path
+uses the MDU stage boundaries but dedicated requantization logic.}
+\label{fig:pipe}
+\end{figure}
+
+\subsection{Bit-exact requantization}
+A multiply, a shift and a clamp sound sufficient for quantization.
+However, rounding a product once instead of twice changed 940 of
+1,000 logits in an early experiment. The class prediction alone would
+not have detected this bug. We made rounding semantics part of the
+ISA and checked them against the fixed-point reference~\cite{tflite}.
+
+\op{xrequant} interprets the low word of \op{rs1} as signed INT32.
+In \op{rs2}, bits 31:0 hold a signed multiplier, 39:32 the signed
+output zero point, 47:40 a signed shift $s$ clamped to $[-31,31]$,
+and 49:48 a mode. Only bit 49 selects the rounding rule. All control
+values are defined. We pack the control word once per channel for FC,
+or once per operator for a uniform BMM scale.
+
+For accumulator $a$ and multiplier $m$, the unit first forms
+$x=\mathrm{wrap}_{32}(a\ll\max(s,0))$ and $p=xm$. The high multiply
+truncates $(p+n)/2^{31}$ toward zero, with $n=2^{30}$ for nonnegative
+$p$ and $1-2^{30}$ otherwise. The exceptional product of two minimum
+signed words saturates to the maximum signed word. A second division
+by $2^{\max(-s,0)}$ rounds ties up for FC and convolution, or away
+from zero for BMM. A zero right shift leaves the value unchanged.
+Finally the unit adds the zero point and saturates to $[-128,127]$.
+A narrower fused activation range still requires a separate clamp.
+
+Figure~\ref{fig:pipe} shows the hardware tradeoff. Execute computes
+the left shift and a dedicated signed $32\times32$ product. A register
+holds that product and control fields. Memory completes rounding and
+saturation; the selected result returns via the multiply/divide unit
+(MDU). Reusing the MDU's hazard rules avoids a new scoreboard but a
+consumer in the next instruction stalls. Reusing the pipeline does
+not mean that the arithmetic costs no area.
+
+\subsection{Folding address updates into loads}
+The X1 runtime loop contains 31 instructions per 64 useful MACs.
+Six input streams require pointer arithmetic in addition to their
+loads. We implement a pre-increment load, not a post-increment store:
+$p'=\op{rs1}+\mathrm{sext}(\mathrm{imm}_{12})$, then
+$\op{rd}=\mathrm{mem}_{64}[p']$ and $\op{rs1}=p'$.
+Starting each stream one word early makes the first access correct.
+This reuses the address adder, but requires a second write port.
+The software contract excludes \op{rd=x0} and \op{rd=rs1}.
+
+The initial X3 implementation waited for pointer writeback. On a
+single stream, 200 fused loads took 601 cycles, versus 402 for
+200 ordinary load/update pairs. X4 forwards the address from Memory
+or Writeback when a source matches the updated pointer. The same
+test drops to 202 cycles. A consumer of the \emph{loaded data}
+still pays the load-use delay. The six-stream GEMM loop naturally
+spaces pointer uses, so the chain test is a stress case, not a claim
+of a twofold speedup on the model.
+
+\subsection{Moving partial sums out of the register file}
+After tiling, the 24-instruction inner loop accounts for 58.5\% of
+B6's dynamic instructions. Eight adds maintain sums and eight more
+instructions produce the corresponding dots. Increasing the tile
+requires registers for more pointers, loaded words and partial sums.
+X7 replaces the explicit adds with sixteen 32-bit accumulators.
+For index $j<16$, \op{xqmacc} updates
+$A_j\leftarrow(A_j+D)\bmod 2^{32}$. \op{xqmrd} returns the signed
+value and clears the selected entry. Reset initializes all entries
+to zero. Software must drain live entries before reusing them; a
+preemptive system would also need an accumulator context policy.
+
+The IEU supplies the dot product. The MDU registers it and updates
+the selected sum, avoiding a second accumulation adder in series
+with the dot-product tree in Execute. The MAC instruction has no
+integer destination; treating the index as one would cause false
+hazards. A read uses the multiply-class return path. The resulting
+$4\times4$ tile needs eight loads, sixteen MAC instructions and two
+loop instructions per 128 useful MACs. Compared with B6, the loop
+cost falls from $24/64$ to $26/128$ instructions per MAC. Clearing
+on read amortizes initialization but does not eliminate output stores.
+
+\section{Verification and Error Analysis}
+\subsection{Independent references and arithmetic boundaries}
+We test equivalence at several boundaries so that matching a final
+class label cannot mask an arithmetic or pipeline error.
+Table~\ref{tab:verification} records the checks, not just the number
+of benchmarks that finished. The host test compares the requantization
+oracle against the fixed-point helpers. A freestanding Spike test then
+compares each custom operation with its C oracle, including signed lane
+extremes, shifts beyond the clamp range and both rounding rules.
+Directed cases are repeated for each seed; they are not all distinct
+random inputs.
+
+\begin{table}[t]
+\caption{Verification evidence. Counts for Spike ISA tests are per
+seed (1, 2 and 3). All listed functional comparisons passed.}
+\label{tab:verification}
+\smalltab
+\begin{tabular}{@{}lp{0.63\columnwidth}@{}}
+\toprule
+Boundary & Evidence and acceptance criterion\\
+\midrule
+Host arithmetic & 20,000,000 helper comparisons; zero differences.\\
+Spike \op{xqmac8} & 352 directed and 200,000 random operands per seed.\\
+Spike \op{xrequant} & 246,960 directed and 200,000 random cases per seed.\\
+Spike \op{ldpi} & 100,520 checks per seed, including pointer and data results.\\
+VCS unit RTL & 22,129 dot products and 35,920 requantizations; zero vector mismatches.\\
+In-core VCS & 2,000 random dot products, forwarding distances, mixed multiply use and branch squash tests.\\
+Complete Spike & 648 operators; all 1,000 logits equal for the profiled input, B0 through B8.\\
+Cached VCS & Compare 37,824 bytes at block output and 1,000 logits at head output on separate runs.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Testing the implementation, not just the instruction}
+The unit testbenches read hexadecimal oracle vectors. In-core tests
+also exercise decode, operand forwarding and writeback. For instance,
+200 independent \op{xrequant} instructions take 201 cycles, whereas a
+dependent chain takes 400. The analogous dot-product chains both
+take 201 cycles. The data comparison detects stale operands; the
+timing comparison distinguishes full forwarding from a correct but
+unnecessarily serialized implementation.
+
+Accumulator tests exercise all indices, wraparound, clear-on-read,
+nearby reads, false dependencies and squashed instructions.
+The matrix test checks the output against a scalar reference, not
+against another accelerated implementation. For X10 we additionally
+compare independent and deliberately dependent pairs, repeated
+pairs, an odd tail, a taken branch and a short dot-product stream.
+Both runs report zero failures in all six directed
+categories. These tests cover specific ordering cases; they are not
+a formal proof of exception or interrupt behavior.
+
+A cache bug illustrates why a final pass flag is not sufficient for
+debugging. During X9 development the prefetch tag probe kept the
+prefetch set selected for one cycle too long. A demand access could
+then compare against the wrong tags and install a second copy of a
+resident line. A stale stack value eventually corrupted a return
+address. Testbench checks compare fills against RAM, detect duplicate
+lines and multiple hits, and check loads against a shadow memory.
+Selecting the next demand set during the check state fixed the
+observed failure. We reran the block and head with these checks.
+General uncached traffic during an active prefetch remains a limitation.
+
+\subsection{Numerical equivalence versus classification accuracy}
+Both graph versions are built without F, D or V extensions; full
+execution under Spike's RV64IMC setting also checks that the executed
+path needs no hardware floating-point instructions. The C driver
+compares output bytes with embedded reference bytes,
+prints a mismatch count and maximum difference, and reports
+\op{RESULT PASS} through the testbench. VCS executes the RTL and
+records these checks; it does not compute classification accuracy.
+In the X9 block log, tensor 188 reports zero differences across
+37,824 bytes. The separate head log checks tensor 776, with zero
+differences and top class 960. Because the head is initialized from
+reference data, these two checks do not establish an uninterrupted
+full-model RTL run.
+
+On 1,000 ImageNet validation images, the archived accuracy sweep
+reports FP32 top-1/top-5 of 70.7/90.3\%, versus 65.7/88.1\% for
+W8A8. Generated host C for B0 and B1 matches the quantized logits
+exactly for all 1,000 images. On the 100-image Spike subset,
+B1, X1MAC and X1 agree with B0. The five-point top-1 gap is therefore
+present before the ISA change. We do not extrapolate this subset
+accuracy to the full validation set or claim a 1,000-image RTL test.
+
+\section{Incremental Performance Evaluation}
+\subsection{A controlled FC experiment}
+We select an $8\times192$ by $192\times8$ FC1 tile from block 0.
+The 64 outputs require 12,288 useful MACs. Each run checks both
+the INT32 accumulators and the final INT8 values. The timing includes
+control-word packing for eight channels, but no bias add or activation
+clamp beyond INT8 saturation. Identical dimensions and memory isolate
+the effect of each instruction.
+
+\begin{table}[t]
+\caption{FC1 tile on single-cycle local memory. The last two rows
+refer only to the requantization phase, including control packing.}
+\label{tab:fc}
+\smalltab
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Metric & B1 & X1MAC & X1\\
+\midrule
+GEMM cycles & 46,447 & 5,353 & 5,303\\
+Requantization cycles & 2,745 & 2,745 & 1,415\\
+Total cycles & 49,192 & 8,098 & 6,718\\
+Total instructions & 47,236 & 7,486 & 6,027\\
+CPI & 1.041 & 1.082 & 1.115\\
+Cycle speedup vs.\ B1 & \speed{1.00} & \speed{6.07} & \speed{7.32}\\
+Total instructions/output & 738.1 & 117.0 & 94.2\\
+Total cycles/output & 768.6 & 126.5 & 105.0\\
+Requant.\ instructions/output & 36.8 & 36.8 & 14.7\\
+Requant.\ cycles/output & 42.9 & 42.9 & 22.1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:fc} shows why both an instruction and a cycle metric
+are necessary. Packing reduces GEMM cycles by \speed{8.68}, exposing
+the unchanged scaling loop as 33.9\% of the remaining tile time.
+Hardware scaling then speeds up that phase by \speed{1.94} and the
+entire tile by \speed{1.21}. The instruction reduction in scaling
+is larger ($2358/941=\speed{2.51}$). Loading the accumulator just
+before using it and consuming the result immediately incur two
+different data hazards. Branches for output clamping also remain.
+Even with the higher CPI, X1 exceeds the twofold kernel-cycle target
+relative to optimized scalar code.
+
+\subsection{From a kernel to the whole graph}
+\begin{table}[t]
+\caption{Full-model Spike operator windows (millions of retired
+instructions). FC and BMM are totals over all layers.}
+\label{tab:isa}
+\smalltab
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Version & FC & BMM & All ops & vs.\ B0 & vs.\ prior\\
+\midrule
+B0 & 8,602.0 & 2,793.8 & 12,705.1 & \speed{1.00} & ---\\
+B1 & 4,679.3 & 879.4 & 6,584.8 & \speed{1.93} & \speed{1.93}\\
+X1MAC & 720.5 & 208.4 & 1,846.2 & \speed{6.88} & \speed{3.57}\\
+X1 & 624.1 & 155.8 & 1,696.3 & \speed{7.49} & \speed{1.09}\\
+B2 & 624.1 & 155.8 & 1,292.7 & \speed{9.83} & \speed{1.31}\\
+X3 & 512.2 & 137.4 & 1,159.4 & \speed{10.96} & \speed{1.12}\\
+B5 & 512.2 & 137.4 & 808.2 & \speed{15.72} & \speed{1.43}\\
+B6 & 493.1 & 137.4 & 789.1 & \speed{16.10} & \speed{1.02}\\
+X7 & 298.7 & 137.4 & 589.4 & \speed{21.55} & \speed{1.34}\\
+B8 & 284.7 & 83.3 & 521.2 & \speed{24.38} & \speed{1.13}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The full graph in Table~\ref{tab:isa} offers a stricter test than
+the tile. X1MAC reduces FC instructions by \speed{6.49} over B1
+but whole-model instructions by only \speed{3.57}. Adding
+\op{xrequant} saves 149.9 million more instructions, a \speed{1.09}
+whole-model improvement. This is an instruction ratio; we do not
+have a separate cached X1MAC full-model cycle estimate.
+
+The X1 histogram records 157,682,496 packed dots and 5,974,636
+requantizations, 9.27\% and 0.35\% of retired instructions,
+respectively. Multiplying the dot count by eight gives 1,261,459,968
+lane slots, 0.62\% above the useful work. A reduction of length 197,
+for example, needs padding to 200. Counting padded lanes as useful
+operations would overstate throughput.
+
+At X1 the three matrix-heavy operator groups account for only 47.0\%
+of instructions. Even eliminating them entirely would now yield less
+than \speed{1.9}. ADD, MUL and SQUARED\_DIFFERENCE alone account for
+583.3 million instructions. B2 specializes same-shape, scalar and
+row-broadcast cases so that a generic multidimensional index is no
+longer evaluated for every element. Those three operators fall to
+180.0 million instructions, with FC and BMM unchanged.
+
+\subsection{Why CPI rises while latency falls}
+\begin{table}[t]
+\caption{Cached CV-Wally estimates from Eq.~\ref{eq:est}.
+Stall share is data fill/writeback cycles divided by all cycles,
+never misses divided by accesses. X9 runs the B8 binary.}
+\label{tab:cycles}
+\smalltab
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Version & Cycles (M) & CPI & vs.\ B0 & D stalls (M) & Share\\
+\midrule
+B0 & 15,826.9 & 1.25 & \speed{1.00} & 788.2 & 5.0\%\\
+B1 & 7,559.3 & 1.15 & \speed{2.09} & 443.9 & 5.9\%\\
+X1 & 2,365.3 & 1.39 & \speed{6.69} & 447.4 & 18.9\%\\
+B2 & 1,926.2 & 1.49 & \speed{8.22} & 446.8 & 23.2\%\\
+X3 on X4 & 1,787.0 & 1.54 & \speed{8.86} & 447.0 & 25.0\%\\
+B5 & 1,346.2 & 1.67 & \speed{11.76} & 446.6 & 33.2\%\\
+B6 & 1,009.2 & 1.28 & \speed{15.68} & 124.3 & 12.3\%\\
+X7 & 874.3 & 1.49 & \speed{18.10} & 182.6 & 20.9\%\\
+B8 & 749.6 & 1.44 & \speed{21.11} & 130.8 & 17.4\%\\
+X9 & 744.3 & 1.43 & \speed{21.26} & 125.5 & 16.9\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:cycles} exposes the cost hidden by ideal memory.
+B1 to X1 reduces cached cycles by \speed{3.20}, versus a
+\speed{3.88} instruction reduction on Spike. Data stall cycles stay
+near 447 million through B5. The B5 miss rate is
+$10.52/211.83=4.97\%$, yet fills and writebacks occupy one third
+of B5 cycles. The rising CPI measures more delay
+per remaining instruction, not a longer physical clock period.
+
+The pointer update is a second example of why context matters. The
+runtime reduction loop shrinks from 31 to 24 instructions, including
+the removal of six explicit stream address additions. X3 saves
+133.4 million model instructions over B2. On the fixed-$K$ FC tile,
+however, the compiler already has a compact loop; X4 saves only 62
+total cycles (6,718 to 6,656). The cached model estimate falls by
+139.2 million cycles, but the same cache lines must still be fetched.
+
+B5 attacks the remaining non-matrix work. Contiguous dimensions of
+slice and transpose are combined into row copies. A dot with eight
+ones implements partial row sums for MEAN. Softmax uses an integer
+representation of the sequential sum and a per-row table, retaining
+the tested rounding behavior. Across the model, estimated softmax
+cycles fall from 205.2 to 89.4 million; MEAN falls from 60.7 to
+3.4 million. The bottleneck then returns to the memory access pattern
+of the matrix kernels.
+
+\section{Memory Reuse and Further Hardware Experiments}
+\subsection{Explaining misses before changing the cache}
+The four FC layers in block 0 generate 768,362 B5 data misses.
+A 144\,KiB FC1 weight matrix is nine times the cache capacity.
+The kernel visits all output channels for two input rows, then starts
+over for the next pair. For 197 rows, that is 99 passes. A simple
+streaming model predicts $99\times144\times1024/64=228{,}096$
+weight lines for FC1 alone, versus 265,874 observed misses including
+other data. Across all four layers the weight-only prediction
+accounts for about 89\% of the observed misses.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1.29cm,y=0.0023cm,font=\scriptsize]
+\foreach \v in {0,300,600,900,1200}{
+ \draw[black!17] (0,\v)--(5.48,\v);
+ \node[left] at (0,\v) {\v};}
+\foreach \x/\v/\n/\c in {0.58/1145/B5/ink,1.66/468/4/ink,2.74/359/8/teal,3.82/387/12/ink,4.90/457/14/ink}{
+ \fill[\c] (\x-0.31,0) rectangle (\x+0.31,\v);
+ \node[above] at (\x,\v) {\v};
+ \node[below] at (\x,0) {\n};}
+\node[below] at (2.74,-155) {Untiled B5 and weight tile budgets (KiB)};
+\end{tikzpicture}
+\caption{Stem plus block 0: Spike data-cache read misses in
+thousands in the tile sweep. The minimum is inside the search range.
+These sweep counts are separate from the full-model RTL estimates.}
+\label{fig:tile}
+\end{figure}
+
+B6 reverses the reuse order: select a group of output channels and
+reuse its weights across input rows before advancing. The sweep
+in Fig.~\ref{fig:tile} favors 8\,KiB. Smaller groups repeat input
+work; larger groups leave less room for inputs, outputs and conflicts.
+For the four FC operators, measured RTL misses fall to 119,532 per
+block. Model instructions fall only 2.4\%, yet cycles fall 25.0\%.
+Of 336.9 million cycles saved, 322.2 million coincide with the
+reduction in data stalls. This is a software change on the same
+hardware, and would be easy to undervalue using Spike alone.
+
+\subsection{How tile shape changes the bottleneck}
+Local accumulators make the larger X7 register tile possible, but
+the larger working set is not free. FC instructions fall from
+493.1 to 298.7 million while FC misses per block rise from 119.5
+to 191.8 thousand. Across the full model, data stalls increase by
+58.2 million cycles. X7 gains \speed{1.34} in instructions and
+only \speed{1.15} in cycles over B6.
+
+B8 applies the accumulator kernel to BMM, hoists the corrections
+in Eq.~\ref{eq:zp}, spaces scratch rows by 4\,KiB plus one cache
+line to avoid repeated set conflicts, and skips redundant full-range
+clamps. BMM drops from 184.0 to 124.7 million cycles and FC from
+472.7 to 407.9 million. These are \speed{1.48} and \speed{1.16}
+on the same X7 hardware. B8 still spends 54.4\% of cycles in FC,
+16.6\% in BMM and 11.9\% in softmax. The next two designs target
+different parts of this remaining work.
+
+\subsection{X9: misses avoided versus latency hidden}
+Eight interleaved GEMM pointers make one global next-line tracker
+ineffective. X9 tracks eight streams. A demand load miss allocates
+a candidate for the next line; hitting a predicted line advances
+the stream. An idle-cache probe checks tags before using the shared
+AHB path. Present lines and dirty victims are skipped. A recovery
+cycle restores the demand set after an installation. There is no
+second data port. The processor can continue during a prefetch but
+a conflicting demand can still wait for it to finish. This is not
+general hit-under-miss support.
+
+\begin{table}[t]
+\caption{Same B8 software, different prefetch policies. All entries
+are estimated model totals in millions.}
+\label{tab:prefetch}
+\smalltab
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Policy & Demand misses & D stall cycles & All cycles\\
+\midrule
+Disabled (X7) & 2.655 & 130.8 & 749.6\\
+Blocking & 1.64 & 152.3 & 771.1\\
+Non-blocking (X9) & 1.760 & 125.5 & 744.3\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The blocking design in Table~\ref{tab:prefetch} produces the fewest
+demand misses but the longest execution. Stopping the core to fetch
+every candidate moves the wait earlier and may add unnecessary
+transfers. Non-blocking prefetch reduces misses by 33.7\% relative
+to X7 but reduces stall cycles by only 4.0\%. FC saves 6.3 million
+cycles while BMM loses about 0.8 million. A 37-cycle line transfer
+can still be in flight when its consumer arrives.
+
+The miss reduction is a net coverage proxy, not measured prefetch
+accuracy. The recorded counters do not identify which prefetched
+lines were consumed or count additional bus transfers. Direct
+coverage, accuracy and traffic would require tracking prefetch
+issuance, first demand use, unused eviction and bus beats. Without
+these events we cannot distinguish a late prefetch from a useless
+one for every line. Increasing lookahead may improve timeliness
+but also increases eviction and bandwidth risk.
+
+\subsection{X10: overlapping loads with the previous dot product}
+In the stem and block 0, the B8 inner loop accounts for about 47\%
+of dynamic instructions.
+Eight loads could in principle overlap eight of its sixteen MAC
+instructions, reducing a 26-instruction iteration to 18 issue
+cycles. Even that ideal schedule has a \speed{1.44} loop ceiling,
+not \speed{2}. The experiment targets independent operations without
+out-of-order execution or an extra data port.
+
+X10 detects \op{ldpi} in Decode and \op{xqmacc} in Fetch.
+Neither MAC source may depend on the load destination or updated
+pointer. The fetch path must also supply the following instruction
+from the same cache line. The prototype requires an aligned
+32-bit MAC and a 32-bit follower; an unavailable peek suppresses
+pairing. These restrictions preserve a single-issue fallback.
+
+\begin{table}[t]
+\caption{Warm cached RTL tests in cycles. Each row uses the same
+binary on both cores. All GEMM rows compute $4\times16\times192$.}
+\label{tab:dual}
+\smalltab
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Test & X7 & X10 & Cycle speedup\\
+\midrule
+200 independent pairs & 1,605 & 1,405 & \speed{1.14}\\
+200 dependent pairs & 1,608 & 1,608 & \speed{1.00}\\
+200 MACs, looped & 809 & 809 & \speed{1.00}\\
+\midrule
+Stock GEMM, \op{-O2} & 3,199 & 3,199 & \speed{1.00}\\
+Paired schedule, \op{-O} & 5,281 & 4,729 & \speed{1.12}\\
+Paired schedule, \op{-O2} & 4,006 & 4,006 & \speed{1.00}\\
+Aligned pairs, \op{-O2} & 3,998 & 3,354 & \speed{1.19}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The independent loop executes seven body instructions per iteration,
+including bookkeeping and a fixed follower. Its effective body
+throughput is $1400/1605=0.87$ versus $1400/1405=1.00$
+instructions/cycle, and useful MAC issue density rises from 0.125
+to 0.142 packed MACs/cycle. These are derived from the known loop
+body and measured time, not a hardware issue counter. The exact
+200-cycle difference and unchanged dependent control are consistent
+with saving one cycle per eligible pair. More than two instructions
+remain to be executed in each iteration.
+
+To create adjacent independent pairs in GEMM, the experimental
+\op{GEMM\_DUAL} kernel primes operands, loads the next group while
+consuming the old group, and drains the last products. This extends
+live ranges and adds scheduling constraints. Across 96 inner
+iterations, the last reduction step in each of four tiles is a
+drain, leaving at most $92\times8=736$ scheduled pairs.
+
+The original 3,199 versus 4,729 comparison changed compiler flags,
+schedule and core together. Table~\ref{tab:dual} separates them.
+With \op{-O}, six of eight adjacent pairs pass the static gates;
+the other two have compressed followers. The observed saving is
+$6\times92=552$ cycles. At \op{-O2} the compiler reduces overhead
+but places all eight MACs at addresses congruent to two modulo
+four. None qualifies. Disabling compressed instructions inside an
+assembly block does not align the start of that block.
+
+We therefore inserted a four-byte alignment directive before each
+group of four pairs. Seven MACs now qualify; one still has a
+compressed follower. The saving is exactly $7\times92=644$ cycles.
+These are static opportunities checked against time, not a direct
+pair counter. With 1,536 packed MACs per tile, utilization rises
+from 0.384 to 0.458 MACs per cycle, still below the stock 0.480.
+On X7 the aligned schedule costs $3998-3199=799$ extra cycles;
+pairing recovers 644, leaving a 155-cycle deficit (4.8\%).
+All eight tile simulations match the reference. We reject this
+schedule, not all dual issue. No X10 model speedup is claimed.
+
+\section{Synthesis and Performance per Area}
+\subsection{What was synthesized}
+Synopsys Design Compiler X-2025.06 targets the pipelined core in
+topographical mode with SAED32 RVT cells and SRAM libraries at
+typical process, 1.05\,V and $25^\circ$C. The target period is
+1.818182\,ns (550\,MHz). The main comparison retains module
+hierarchy, disables automatic ungrouping and does not request
+retiming (\op{MAXOPT=0}, \op{AUTOUNGROUP=0}). Logic optimization
+still runs. The optimized comparison explicitly flattens and
+retimes. We compare hardware variants only within the same flow.
+
+The cached synthesis keeps both L1s and the external bus interface,
+not the testbench RAM. Each cache has 64 sets and four ways. Each
+512-bit line is implemented as four 128-bit slices. Each slice uses
+sixteen $64\times8$ single-port SRAMs, including on the instruction
+side for a common wrapper. Byte banking implements masked data stores
+with macros that only support full-word writes. Each 44-bit tag uses
+one $64\times32$, one $64\times8$ macro and four residual bits per
+set in standard cells. The resulting $512+16=528$ macro instances
+account for 2.411\,mm$^2$ in the hierarchical area reports. This is
+one mapping, not a minimum-area SRAM design. The cached simulations
+use behavioral arrays; we do not claim gate-level equivalence of the
+macro wrappers.
+
+\begin{table}[t]
+\caption{SAED32, 550\,MHz target. Cell area includes macros. Logic is
+cell area minus macro area. Frequencies are inferred from timing
+reports, not measured silicon clocks.}
+\label{tab:area}
+\smalltab
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Design & Cell (mm$^2$) & Logic (k\areaunit) & Slack (ns) & MHz\\
+\midrule
+\multicolumn{5}{@{}l}{Hierarchical, both L1 caches and SRAM}\\
+Base & 2.6522 & 241.7 & $-0.469$ & 437.2\\
+X7 & 2.6939 & 283.4 & $-0.634$ & 407.7\\
+X10 & 2.7019 & 291.4 & $-0.965$ & 359.3\\
+\midrule
+\multicolumn{5}{@{}l}{Hierarchical, caches disabled}\\
+Base & 0.1378 & 137.8 & $-0.070$ & 529.6\\
+X7 & 0.1739 & 173.9 & $-0.148$ & 508.5\\
+\midrule
+\multicolumn{5}{@{}l}{Flattened and retimed, both L1 caches and SRAM}\\
+X7 & 2.6969 & 286.4 & $+0.000$ & 550.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We use \op{Cell Area} in the quality-of-results report and the
+macro/black-box area, cross-checked against the hierarchical area
+report. These totals are not routed die areas. For a rising-edge
+path the required period is the constrained period minus setup
+slack. X7 therefore requires about 2.453\,ns without retiming,
+even though the reported data path is 2.415\,ns. The frequency
+report also checks the falling and opposite-edge paths. A negative
+slack means the design missed the target; the implied frequency is
+an estimate, not a second synthesis closed at that frequency.
+
+\subsection{Attributing cost to the right hardware}
+The cached base-to-X7 increase is 41,686\,\areaunit, or 1.57\%
+including SRAM and 17.25\% excluding it. Both percentages matter:
+the former describes the mapped system, the latter makes the
+extension cost visible. Removing the caches raises the corresponding
+clock estimates to 529.6 and 508.5\,MHz. With caches present,
+flattening and retiming X7 recovers the 550\,MHz constraint at
+about 0.11\% more area than hierarchical X7. This does not establish
+the optimized clock of any other configuration.
+
+Earlier, separate cache-free flattened runs isolate the ISA steps:
+140,544\,\areaunit{} for the base, 164,747 for X1, 173,521 for
+X4 and 180,773 for X7. In a hierarchical X1 breakdown, the dot unit
+and result mux occupy about 4,785\,\areaunit{} versus 17,158 for
+requantization. These are module estimates from a different compile,
+not additive components of Table~\ref{tab:area}. The relatively
+expensive scaling unit is attractive for short tiles or exact
+rounding, but the packed dot has the stronger whole-model return.
+
+The old cache-free X9 and X10 runs are excluded. Without the data
+cache the stream table is not instantiated. Without the instruction
+cache the same-line enable is constant zero. In the cached X10 area
+report the pair detector is present. The worst paths of the base,
+X7 and X10 cached hierarchical builds all start in the fetch spill
+state register and end in a residual instruction-cache tag register.
+For X10 the path passes through \op{NextWordSameLineF}, the
+\op{DualIssueD} decision and the next-PC selector before returning
+to the tag array. Thus the load/MAC eligibility test is on the
+fetch feedback path, not just an extra arithmetic block.
+Relative to cached X7, X10 adds
+8,013\,\areaunit{} (0.30\% total, 2.83\% logic), while estimated
+frequency falls 11.9\%. At those clocks even the independent-pair
+loop gives only $(1605/1405)(359.3/407.7)\approx\speed{1.01}$
+time speedup. The extra area alone is not the limiting factor.
+
+\subsection{Comparing execution time at unequal clocks}
+For cycles $C$, frequency $f$ and cell area $A$, define speedup
+and normalized performance per area relative to a reference $r$:
+\begin{equation}
+S_t=\frac{C_r}{C}\frac{f}{f_r},\qquad
+S_A=S_t\frac{A_r}{A}.
+\end{equation}
+At equal clocks B8 gains \speed{21.11} over B0. Using the
+hierarchical cached frequencies as a sensitivity study instead yields
+about 36.20\,s versus 1.84\,s, \speed{19.69} in time and
+\speed{19.38} per total cell area. Relative to optimized scalar B1,
+the corresponding time gain is \speed{9.40}. These projections hold
+memory latency fixed in cycles and combine a scalar program run on
+the compatible X4 core with a base-hardware synthesis proxy. They
+are not wall-clock measurements or post-layout guarantees.
+
+For X9, the break-even frequency relative to B8 is
+$407.7(744.35/749.61)=404.8$\,MHz. A drop of just 0.7\% would
+consume the cycle advantage. We require a linked cache and stream
+table before using any prefetch synthesis result.
+
+\section{Conclusion}
+Packing is the largest hardware gain because it replaces both
+scalar arithmetic and operand handling. Once that work shrinks, the
+best next change depends on the counter being measured. Cache tiling
+delivers a \speed{1.33} cycle gain for only a \speed{1.02}
+instruction reduction. The accumulator file makes a larger tile
+possible, but recovering locality and extending it to attention
+requires software work. B8 on X7 is our preferred configuration.
+X9 has the fewest estimated cycles; reducing demand misses alone
+does not establish a time advantage. X10 shows why an instruction
+pair that works in isolation must also survive scheduling and timing.
+The next experiment should count useful and late prefetches and
+measure a fixed-register GEMM schedule with pairing enabled and
+disabled on the same binary.
+
+\section*{Reproducibility}
+The submission~\cite{repo} separates offline model conversion,
+Spike simulation, VCS test programs and synthesis. The verification
+seeds, per-operator logs, blocked and non-blocking controls, and
+DC reports are included. The repository guide specifies the input
+restrictions, pinned RTL revisions and commands to recalculate the
+tables without rerunning proprietary tools.
+
+\begin{thebibliography}{5}
+\bibitem{deit} H. Touvron \emph{et al.}, ``Training data-efficient
+image transformers \& distillation through attention,'' in
+\emph{Proc. ICML}, 2021, pp. 10347--10357.
+\bibitem{wally} OpenHW Foundation, ``CORE-V Wally configurable
+RISC-V processor,'' \url{https://github.com/openhwfoundation/cvw}.
+\bibitem{spike} RISC-V International, ``Spike RISC-V ISA simulator,''
+\url{https://github.com/riscv-software-src/riscv-isa-sim}.
+\bibitem{tflite} Google, ``LiteRT 8-bit quantization specification,''
+\url{https://ai.google.dev/edge/litert/models/quantization_spec}.
+\bibitem{repo} Project source and measurement archive,
+\url{https://github.com/RachelYangZY/Advanced_Computer_Architecture_course_project}.
+\end{thebibliography}
+\end{document}

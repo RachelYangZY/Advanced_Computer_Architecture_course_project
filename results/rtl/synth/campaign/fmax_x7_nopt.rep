@@ -1,0 +1,6 @@
+Edges      Slack (ns)  Required period (ns)
+rise rise   -0.148346    1.966528
+fall fall    1.609880    0.208302
+rise fall    0.189056    1.440070
+fall rise    0.427641    0.962900
+fmax 508.5 MHz

@@ -119,6 +119,39 @@ static void gemm_nt_rows(const int8_t *x0, const int8_t *x1, const int8_t *w, in
 #define XQMRD(a) ({ int64_t v_; __asm__ volatile(".insn r 0x0b, 3, 0x2b, %0, x" #a ", x0" : "=r"(v_)); (int32_t)v_; })
 #define XACC_WORD_BEFORE(p) ((const uint64_t *)((uintptr_t)(p) - 8))
 
+/*
+ * X10 dual-issue: contiguous norvc blocks (GCC must not insert compressed spills between
+ * ldpi and xqmacc). Split into two 4-pair asms to stay under GCC's 30-operand limit.
+ * Pair eligibility still depends on instruction alignment and the following word.
+ * Mid-k: 8× (ldpi next ∥ xqmacc old) + 8 leftover xqmacc; last k: 16 solo xqmacc.
+ */
+#ifdef GEMM_DUAL
+/* Align before disabling RVC so the assembler can insert a 16-bit pad.
+ * Keep this experiment opt-in to preserve the original -O and -O2 controls. */
+#ifdef GEMM_DUAL_ALIGN
+#define X10_ALIGN ".balign 4\n"
+#else
+#define X10_ALIGN ""
+#endif
+/* 4 pairs: load n0..n3 via p0..p3 while MAC row `a0..a3` with (vx, u0..u3). 13 operands. */
+#define X10_PAIR4(a0, a1, a2, a3, n0, n1, n2, n3, p0, p1, p2, p3, vx, u0, u1, u2, u3) \
+    __asm__ volatile(                                                         \
+        ".option push\n" X10_ALIGN ".option norvc\n"                           \
+        ".insn i 0x2b, 3, %0, 8(%4)\n"                                        \
+        ".insn r 0x0b, 2, 0x2b, x" #a0 ", %8, %9\n"                           \
+        ".insn i 0x2b, 3, %1, 8(%5)\n"                                        \
+        ".insn r 0x0b, 2, 0x2b, x" #a1 ", %8, %10\n"                          \
+        ".insn i 0x2b, 3, %2, 8(%6)\n"                                        \
+        ".insn r 0x0b, 2, 0x2b, x" #a2 ", %8, %11\n"                          \
+        ".insn i 0x2b, 3, %3, 8(%7)\n"                                        \
+        ".insn r 0x0b, 2, 0x2b, x" #a3 ", %8, %12\n"                          \
+        ".option pop\n"                                                       \
+        : "=&r"(n0), "=&r"(n1), "=&r"(n2), "=&r"(n3),                          \
+          "+r"(p0), "+r"(p1), "+r"(p2), "+r"(p3)                               \
+        : "r"(vx), "r"(u0), "r"(u1), "r"(u2), "r"(u3)                          \
+        : "memory")
+#endif
+
 /* acc[r][c] = x_r . w_c for r < 4, c < n (n % 4 == 0, k % 8 == 0, 8-byte aligned rows ldw bytes apart) */
 static void gemm_nt_4rows(const int8_t *const x[4], const int8_t *w, int32_t ldw, int32_t n, int32_t k,
                           int32_t *const acc[4])
@@ -130,6 +163,29 @@ static void gemm_nt_4rows(const int8_t *const x[4], const int8_t *w, int32_t ldw
                        *pa2 = XACC_WORD_BEFORE(x[2]), *pa3 = XACC_WORD_BEFORE(x[3]),
                        *pw0 = XACC_WORD_BEFORE(w0), *pw1 = XACC_WORD_BEFORE(w0 + ldw),
                        *pw2 = XACC_WORD_BEFORE(w0 + 2 * ldw), *pw3 = XACC_WORD_BEFORE(w0 + 3 * ldw);
+#ifdef GEMM_DUAL
+        /* Software-pipeline across k: prime 8 loads, then each later k issues
+         * two blocks of four load/MAC pairs + eight solo MACs, then rotate. */
+        uint64_t v0 = ldpi8(&pa0), v1 = ldpi8(&pa1), v2 = ldpi8(&pa2), v3 = ldpi8(&pa3);
+        uint64_t u0 = ldpi8(&pw0), u1 = ldpi8(&pw1), u2 = ldpi8(&pw2), u3 = ldpi8(&pw3);
+        for (int32_t i = 0; i < kw; i++) {
+            if (i + 1 < kw) {
+                uint64_t nv0, nv1, nv2, nv3, nu0, nu1, nu2, nu3;
+                /* macs 0-3 with v0 while loading next x rows; macs 4-7 with v1 while loading w */
+                X10_PAIR4(0, 1, 2, 3, nv0, nv1, nv2, nv3, pa0, pa1, pa2, pa3, v0, u0, u1, u2, u3);
+                X10_PAIR4(4, 5, 6, 7, nu0, nu1, nu2, nu3, pw0, pw1, pw2, pw3, v1, u0, u1, u2, u3);
+                XQMACC(8, v2, u0); XQMACC(9, v2, u1); XQMACC(10, v2, u2); XQMACC(11, v2, u3);
+                XQMACC(12, v3, u0); XQMACC(13, v3, u1); XQMACC(14, v3, u2); XQMACC(15, v3, u3);
+                v0 = nv0; v1 = nv1; v2 = nv2; v3 = nv3;
+                u0 = nu0; u1 = nu1; u2 = nu2; u3 = nu3;
+            } else {
+                XQMACC(0, v0, u0); XQMACC(1, v0, u1); XQMACC(2, v0, u2); XQMACC(3, v0, u3);
+                XQMACC(4, v1, u0); XQMACC(5, v1, u1); XQMACC(6, v1, u2); XQMACC(7, v1, u3);
+                XQMACC(8, v2, u0); XQMACC(9, v2, u1); XQMACC(10, v2, u2); XQMACC(11, v2, u3);
+                XQMACC(12, v3, u0); XQMACC(13, v3, u1); XQMACC(14, v3, u2); XQMACC(15, v3, u3);
+            }
+        }
+#else
         for (int32_t i = 0; i < kw; i++) {
             uint64_t v0 = ldpi8(&pa0), v1 = ldpi8(&pa1), v2 = ldpi8(&pa2), v3 = ldpi8(&pa3);
             uint64_t u0 = ldpi8(&pw0), u1 = ldpi8(&pw1), u2 = ldpi8(&pw2), u3 = ldpi8(&pw3);
@@ -138,6 +194,7 @@ static void gemm_nt_4rows(const int8_t *const x[4], const int8_t *w, int32_t ldw
             XQMACC(8, v2, u0); XQMACC(9, v2, u1); XQMACC(10, v2, u2); XQMACC(11, v2, u3);
             XQMACC(12, v3, u0); XQMACC(13, v3, u1); XQMACC(14, v3, u2); XQMACC(15, v3, u3);
         }
+#endif
         int32_t *a0 = acc[0] + c, *a1 = acc[1] + c, *a2 = acc[2] + c, *a3 = acc[3] + c;
         a0[0] = XQMRD(0); a0[1] = XQMRD(1); a0[2] = XQMRD(2); a0[3] = XQMRD(3);
         a1[0] = XQMRD(4); a1[1] = XQMRD(5); a1[2] = XQMRD(6); a1[3] = XQMRD(7);

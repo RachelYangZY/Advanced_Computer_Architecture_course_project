@@ -1,0 +1,191 @@
+% Self-contained 16:9 final presentation. Compile twice with pdfLaTeX.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{tikz,booktabs}
+\definecolor{ink}{HTML}{16344A}
+\definecolor{sea}{HTML}{00756C}
+\definecolor{clay}{HTML}{AB4527}
+\definecolor{muted}{HTML}{506778}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{structure}{fg=sea}
+\setbeamercolor{alerted text}{fg=clay}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=10mm,text margin right=10mm}
+\setbeamertemplate{footline}{\hspace{10mm}\color{muted}\scriptsize
+ RV64IMC \quad / \quad DEIT-TINY \quad / \quad ADVANCED COMPUTER ARCHITECTURE
+ \hfill\insertframenumber\hspace{10mm}\vspace{4mm}}
+\newcommand{\key}[1]{\textcolor{sea}{\textbf{#1}}}
+\newcommand{\source}[1]{\par\vfill{\scriptsize\color{muted}#1\par}}
+\newcommand{\bigstat}[2]{{\color{sea}\LARGE\bfseries #1\par}\smallskip #2\par}
+\newcommand{\barrow}[5]{\node[anchor=east] at (0,#1) {#2};
+ \fill[#5] (0,#1-0.21) rectangle (#3,#1+0.21);
+ \node[anchor=west] at (#3,#1) {\bfseries #4};}
+\begin{document}
+
+\begin{frame}
+\key{NATIONAL TSING HUA UNIVERSITY \quad / \quad FINAL PROJECT}
+\vspace{6mm}
+
+{\huge\bfseries Where the cycles go\par}
+\vspace{1mm}
+{\Large Accelerating W8A8 DeiT-Tiny on CV-Wally\par}
+\vspace{7mm}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}\bigstat{$24.38\times$}{Fewer instructions\\Full model on Spike}
+\column{.34\textwidth}\bigstat{$21.11\times$}{Cycle speedup\\Cached RTL estimate}
+\column{.31\textwidth}\bigstat{$+1.57\%$}{Cell area with SRAM\\Hierarchical DC}
+\end{columns}
+\source{B8 on the X7 core versus scalar B0. Baseline area uses the unextended processor.}
+\end{frame}
+
+\begin{frame}{Where should the first hardware go?}
+5.7 million parameters, 1.254 billion useful MACs per image, 648 operators.\\
+Static C, INT8 weights and activations, no FPU or vector unit.
+\vspace{4mm}
+
+\key{Share of 12.71 billion scalar instructions}
+\begin{center}
+\begin{tikzpicture}[x=0.131cm,y=1cm,font=\small]
+\fill[ink] (0,0) rectangle (67.7,0.92);
+\fill[sea] (67.7,0) rectangle (89.7,0.92);
+\fill[clay] (89.7,0) rectangle (92.9,0.92);
+\fill[muted!22] (92.9,0) rectangle (100,0.92);
+\node[white] at (33.85,.46){Fully connected 67.7\%};
+\node[white] at (78.7,.46){BMM 22.0\%};
+\node[anchor=east] at (100,-.38){Convolution 3.2\% \quad Other 7.1\%};
+\end{tikzpicture}
+\end{center}
+Register blocking reduces memory instructions from 2.78 to 1.17 billion.\\
+But 1.28 billion scalar multiplies remain. \key{Pack eight products at a time.}
+\source{Spike: operator windows for shares; whole-program PC histogram for instruction classes.}
+\end{frame}
+
+\begin{frame}{The first tile gets 7.32 times faster}
+One FC1 tile: $8\times192$ by $192\times8$, 64 outputs. Same inputs and local memory.
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=.84cm,font=\small]
+\barrow{2}{Blocked scalar}{8.5}{49,192}{ink}
+\barrow{1}{+ packed dot}{1.399}{8,098}{sea}
+\barrow{0}{+ requantization}{1.161}{6,718 cycles}{sea}
+\end{tikzpicture}
+\end{center}
+\key{Dot product:} two 64-bit reads feed eight signed byte multipliers and a reduction tree. No read of the old destination.
+\medskip
+
+\key{Requantization:} dedicated two-stage path for scaling, two rounds and saturation. Requantization alone falls from 42.9 to 22.1 cycles/output.
+\source{VCS on rv64imc, single-cycle local memory. Both INT32 sums and INT8 outputs checked.}
+\end{frame}
+
+\begin{frame}{A matching class is not a correctness test}
+An early single-rounding design changed \alert{940 of 1,000 logits}. We switched to the reference's two rounding stages and compared actual values.
+\vspace{3mm}
+
+\begin{tabular}{@{}lp{10.1cm}@{}}
+\toprule
+\key{Host} & 20 million requantization cases. On 1,000 validation images, scalar C logits equal quantized LiteRT.\\[2mm]
+\key{Spike} & 1,941,936 arithmetic checks across three seeds. Full-model sample: all 1,000 logits match through B8.\\[2mm]
+\key{VCS} & 22,129 dot and 35,920 requantization vectors. In-core checks cover forwarding, squash, wrap and read-clear.\\[2mm]
+\key{Cached RTL} & Zero byte mismatches at the block output and the separately initialized head. Not a full RTL accuracy sweep.\\
+\bottomrule
+\end{tabular}
+\source{ImageNet subset: FP32 top-1 70.7\%, W8A8 65.7\%. Quantization loss precedes the ISA changes.}
+\end{frame}
+
+\begin{frame}{Fewer instructions made memory stalls more visible}
+Both L1s: 16\,KiB, four ways, 64-byte lines. AHB: 30 cycles to the first beat.
+\begin{center}
+\begin{tikzpicture}[x=.8cm,y=.87cm,font=\small]
+\foreach \y/\labela/\n/\d/\t in {3/X1/11.83/2.24/2365,2/B5/6.73/2.23/1346,1/B6/5.05/.62/1009,0/B8/3.75/.65/750}{
+ \node[left] at (0,\y) {\labela};
+ \fill[ink] (0,\y-.23) rectangle (\n-\d,\y+.23);
+ \fill[clay] (\n-\d,\y-.23) rectangle (\n,\y+.23);
+ \node[right] at (\n,\y) {\t\,M};}
+\end{tikzpicture}
+\end{center}
+\textcolor{clay}{\textbf{Data stalls}} stay near 447 million cycles through B5. An 8\,KiB weight tile cuts them to 124 million in B6 with only 2.4\% fewer instructions.
+\medskip
+
+\key{X7 + B8:} 16 local sums, larger tiles, attention on the same MACs and padded scratch rows to reduce cache conflicts.
+\source{Estimated VCS cycles = stem + 12 $\times$ block 0 + head. Dark bars: all cycles except data stalls.}
+\end{frame}
+
+\begin{frame}{X9: removing misses is not the same as hiding time}
+Eight stream trackers fetch the next line while the core works. They share the demand path; a load can still wait on a prefetch.
+\vspace{4mm}
+
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Same B8 code & Demand misses & Stall cycles & Total cycles\\
+\midrule
+No prefetch & 2.66 M & 130.8 M & 749.6 M\\
+Blocking & \key{1.64 M} & 152.3 M & \alert{771.1 M}\\
+Non-blocking & 1.76 M & 125.5 M & \key{744.3 M}\\
+\bottomrule
+\end{tabular}
+\vspace{5mm}
+
+\raggedright
+\key{34\% fewer demand misses, only 0.7\% fewer cycles.}\\
+The saved counters cannot distinguish late fills from unused ones. Useful-line tracking and bus-beat counts would measure accuracy and extra traffic.
+\source{Cached VCS estimates. Duplicate-line checks exposed a stale tag probe; the corrected model segments pass.}
+\end{frame}
+
+\begin{frame}{X10: pairing works, but the schedule costs more}
+Issue an independent pointer-updating load and packed MAC together.\\
+The 200-pair test saves 200 cycles; the dependent control saves none.
+\begin{center}
+\begin{tikzpicture}[x=.0024cm,y=.84cm,font=\small]
+\barrow{2}{Stock X7}{3199}{3,199}{ink}
+\barrow{1}{Rescheduled X7}{3998}{3,998}{clay}
+\barrow{0}{Rescheduled X10}{3354}{3,354}{sea}
+\draw[ink,dashed] (3199,-.29)--(3199,1.45);
+\end{tikzpicture}
+\end{center}
+At \texttt{-O2}, misalignment blocked every pair. After four-byte alignment, seven of eight sites qualify: $7\times92=644$ cycles saved.
+\medskip
+
+\key{The schedule costs 799 extra cycles.} The tile still loses 155 cycles.
+\source{Warm $4\times16\times192$ VCS tile, same optimized binary per hardware comparison. No X10 inference claim.}
+\end{frame}
+
+\begin{frame}{A 550 MHz constraint is not an achieved clock}
+SAED32, typical corner, hierarchy retained. Both caches and 528 SRAM macros included. No extra flattening or retiming.
+\begin{center}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Core & Cell area (mm$^2$) & Slack (ns) & Estimated MHz\\
+\midrule
+Base & 2.6522 & $-0.469$ & 437.2\\
+X7 & 2.6939 & $-0.634$ & 407.7\\
+X10 & 2.7019 & $-0.965$ & 359.3\\
+\bottomrule
+\end{tabular}
+\end{center}
+X7 adds 1.57\% total area but 17.25\% excluding macros. The X10 pairing decision lies on the path back to the instruction-cache tag registers.
+\medskip
+
+\key{Choose B8 on X7.} Accounting for clock and area projects a $19.38\times$ gain per total cell area versus B0. Retimed X7 reaches the 550\,MHz target separately.
+\source{DC estimates, not sign-off. Scalar B0 cycles measured on a compatible X4 core; memory latency fixed in cycles.}
+\end{frame}
+
+\begin{frame}{Reproducing the comparisons}
+\key{Start with the archived evidence}
+\medskip
+
+\texttt{python3 -B tools/analysis/check\_submission.py}
+\vspace{5mm}
+
+\begin{tabular}{@{}ll@{}}
+Offline generation & \texttt{tools/model/}, \texttt{tools/tflite2c/}\\[2mm]
+Host and Spike & \texttt{scripts/run/}, \texttt{src/spike\_ext/}\\[2mm]
+RTL and VCS & \texttt{scripts/rtl/}, \texttt{rtl/tb/}, pinned CV-Wally fork\\[2mm]
+Area and timing & \texttt{scripts/synth/}, DC and SAED32 libraries\\
+\end{tabular}
+\vspace{5mm}
+
+See \texttt{docs/REPRODUCE.md} for inputs, tool versions and exact commands.
+\source{The committed pilot model is sufficient for code generation. Original image pixels and licensed tools are separate.}
+\end{frame}
+\end{document}
