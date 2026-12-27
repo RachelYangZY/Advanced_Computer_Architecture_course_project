@@ -88,7 +88,7 @@ faster: 53% of X1's instructions (section 3.3).
 
 ### 2.2 Hardware cost (Design Compiler, SAED32 RVT, 550 MHz target)
 
-**Cached comparison for submission.** The [Dec 25 campaign](SYNTH_CACHE_CAMPAIGN.md) includes I$ and D$
+**Cached comparison for submission.** The [Dec 25–28 campaign](SYNTH_CACHE_CAMPAIGN.md) includes I$ and D$
 with SAED SRAM macros. Use `Cell Area`, critical path and slack from `results/rtl/synth/campaign/qor_<tag>.rep`
 and slack-derived Fmax from `fmax_<tag>.rep`. Cell area is not routed die area. Logic is cell area minus the
 common 2,410,521.54 µm² of macros, rounded after subtraction.
@@ -97,16 +97,17 @@ common 2,410,521.54 µm² of macros, rounded after subtraction.
 |---|---:|---:|---:|---:|---:|---:|
 | `base_cache_nopt` | 0 | 2,652,238 | 241,717 | 2.260 | −0.469 | 437.2 |
 | `x7_cache_nopt` | 0 | 2,693,925 | 283,403 | 2.415 | −0.634 | 407.7 |
+| `x9_cache_nopt` | 0 | 2,700,298 | 289,776 | 2.361 | −0.569 | 418.8 |
 | `x10_cache_nopt` | 0 | 2,701,938 | 291,416 | 2.759 | −0.965 | 359.3 |
 | `x7_cache_opt` | 1 | 2,696,872 | 286,351 | 1.789 | +0.000 | 550.0 |
 
 At `MAXOPT=0` (no flatten/retime), X7 adds 41,686 µm² over base (+1.57% total, +17.25% logic);
-X10 adds 8,013 µm² over X7 (+0.30% total, +2.83% logic). All three miss 550 MHz. Flattening and retiming
+X10 adds 8,013 µm² over X7 (+0.30% total, +2.83% logic). All four miss 550 MHz. Flattening and retiming
 meet that target for X7; the optimized X7 row is not a matched baseline for unoptimized X10.
 
 **Discard the earlier cache-disabled X9 and X10 comparisons.** Without D$, the X9 prefetcher was omitted.
 Without I$, the peek-valid condition tied the X10 issue gate low. Neither netlist measures the enabled feature,
-regardless of `MAXOPT`. For Dec 28 X9 synthesis status, see [the campaign log](SYNTH_CACHE_CAMPAIGN.md).
+regardless of `MAXOPT`. The [Dec 28 X9 result](SYNTH_CACHE_CAMPAIGN.md) uses the clean prefetch branch.
 
 **Historical core-only comparison (`MAXOPT=1`, no caches).** These runs isolate earlier ISA additions.
 
@@ -439,9 +440,11 @@ The remaining cycles, largest first:
   Blocking prefetch cuts misses but the pipe waits on every prefetch, so stalls rise. Non-blocking hides part of
   the latency: misses fall 34% and stall cycles 4%. A demand access can still wait on an in-flight 8-beat
   prefetch (about 37 cycles). The counters do not separate late, useful and unused fills; see [X9](EXT_PREFETCH.md).
-- **Cost.** `qor_x9.rep` omitted the prefetcher (§2.2). For Dec 28 status see [the campaign](SYNTH_CACHE_CAMPAIGN.md).
+- **Cost.** The clean cached X9 includes an eight-stream tracker and 528 macros. It adds 6,373 µm²
+  over X7 (+0.24% total, +2.25% logic). The old `qor_x9.rep` omitted the prefetcher (§2.2).
 - **Verdict.** Non-blocking X9 has the lowest model cycle estimate at 744.3 M (21.26x vs B0), but only 0.7%
-  fewer cycles than B8. This does not establish a wall-clock or performance/area advantage.
+  fewer cycles than B8. At a common clock performance per area improves 0.47%. At inferred clocks the
+  projected advantage is 3.2%, largely due to a different fetch path; this is not a measured time gain.
   Hiding more latency needs prefetching further ahead (L+2 or more) or a fill that does not block demand hits.
 
 ### 3.12 X10: limited dual-issue `ldpi` ∥ `xqmacc` (hardware)

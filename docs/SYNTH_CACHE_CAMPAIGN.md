@@ -10,11 +10,13 @@ Synopsys DC X-2025.06, topographical, `wallypipelinedcore` in its synthesis wrap
 |---|---:|---:|---:|---:|---:|
 | `base_cache_nopt` | 2,652,238 | 241,717 | 2.259513 | −0.468912 | 437.2 |
 | `x7_cache_nopt` | 2,693,925 | 283,403 | 2.414760 | −0.634473 | 407.7 |
+| `x9_cache_nopt` | 2,700,298 | 289,776 | 2.361074 | −0.569327 | 418.8 |
 | `x10_cache_nopt` | 2,701,938 | 291,416 | 2.759482 | −0.964772 | 359.3 |
 
 [Reports](../results/rtl/synth/campaign/) use `qor_<tag>.rep` for `Cell Area`, `Critical Path Length` and `Critical Path Slack`, `area_<tag>.rep` for the component hierarchy, `timing_<tag>.rep` for the limiting path and `fmax_<tag>.rep` for edge-specific periods. Cell area is not routed die area. Negative slack means timing **failed at 550 MHz**, not that the feature failed to synthesize. Take the largest required period over all four edge combinations. E.g. X7 rise-to-rise: 1.818182 − (−0.634473) = 2.452655 ns → 407.7 MHz. The data-path delay alone excludes timing requirements such as setup.
 
 - **Base → X7:** +41,686 µm², 1.57% total or 17.25% excluding SRAM. The delta includes all earlier hardware, not just accumulators.
+- **X7 → X9:** +6,373 µm² (0.24% total, 2.25% non-macro). The Dec 28 clean run on `4d48ffa` confirms 528 macros and an [eight-stream `dstream` instance](../results/rtl/synth/campaign/area_x9_cache_nopt.rep) of 8,584 µm². That local figure differs from the net delta because other logic also remaps. The [critical path](../results/rtl/synth/campaign/timing_x9_cache_nopt.rep) runs from fetch spill state through hazard logic to an I-cache tag register, **not** the D-cache prefetcher. The 418.8 MHz result cannot be attributed to prefetching increasing clock speed.
 - **X7 → X10:** +8,013 µm², 0.30% total or 2.83% excluding SRAM. Frequency falls 11.9%. The [X10 timing report](../results/rtl/synth/campaign/timing_x10_cache_nopt.rep) runs from IFU spill state through `NextWordSameLineF`, `dual.dualissue`, `DualIssueD` and `PCNextF` to an I-cache tag output register. Base and X7 have the same endpoint family, without the pair decision. The [aligned tile control](EXT_DUAL_ISSUE.md) saves cycles compared with its identical binary on X7 but still loses against stock X7.
 - **Time projection:** the B8 cycle estimate on X7 is 749,609,856 vs 15,826,915,199 for B0 on the X4-compatible core. Pairing these estimates with X7 and base clocks gives `(15,826,915,199 / 749,609,856) × (407.7 / 437.2) = 19.69×`. Divide by the cell area ratio for **19.38× per area**. This assumes base-like B0 cycles and fixed memory latency in cycles; it is not post-layout performance.
 
@@ -38,7 +40,9 @@ Dec 25 base, X7 and X10 cache runs used CV-Wally `0e2a575`. The first no-cache b
 
 The original cache-off X9 omitted the prefetcher; cache-off X10 tied the issue gate low. Neither is an active-feature measurement. The first Dec 28 attempts to synthesize cached X9 mixed the X10 checkout and X9 source files. Invalid `DSTREAM_SUPPORTED`/`NEXTWORD` elaboration and unresolved references disqualify those results. The clean X9 branch is `4d48ffa`, not an overlay on X10.
 
-The archived campaign used the course setup. The legacy flow emitted `OPT-1406` for a wire-load command unsupported in topographical mode and could issue `UID-109` when trying to inspect a flattened hierarchy. Neither diagnostic proves an SRAM link. The supplied script avoids both commands in the affected modes and checks the mapping explicitly. A successful area report is not timing, design-rule or physical sign-off.
+The archived campaign used the course setup. The legacy flow emitted `OPT-1406` for a wire-load command unsupported in topographical mode and could issue `UID-109` when trying to inspect a flattened hierarchy. Neither diagnostic proves an SRAM link. The supplied script avoids both commands in the affected modes and checks the mapping explicitly. A successful area report is not timing, design-rule or physical sign-off. The hierarchical cached base/X7/X9/X10 reports list 112/149/121/201 nets with violations, respectively; optimized X7 still has 292 despite meeting setup.
+
+X9 would need 404.8 MHz to break even on execution time against X7 at 407.7 MHz. Using the measured estimates, `(749609856 / 744346665) × (418.8 / 407.7) = 1.0345×` in time and **1.0320×** after total area normalization. At a common clock, the latter ratio is just **1.0047×**. The latter comparison removes the effect of unrelated fetch-path variation; neither addresses the uncached-access limitation or unmeasured traffic.
 
 ## Reproduce
 

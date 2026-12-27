@@ -159,6 +159,7 @@ Core & Cell area (mm$^2$) & Slack (ns) & Estimated MHz\\
 \midrule
 Base & 2.6522 & $-0.469$ & 437.2\\
 X7 & 2.6939 & $-0.634$ & 407.7\\
+X9 & 2.7003 & $-0.569$ & 418.8\\
 X10 & 2.7019 & $-0.965$ & 359.3\\
 \bottomrule
 \end{tabular}
@@ -166,7 +167,7 @@ X10 & 2.7019 & $-0.965$ & 359.3\\
 X7 adds 1.57\% total area but 17.25\% excluding macros. The X10 pairing decision lies on the path back to the instruction-cache tag registers.
 \medskip
 
-\key{Choose B8 on X7.} Accounting for clock and area projects a $19.38\times$ gain per total cell area versus B0. Retimed X7 reaches the 550\,MHz target separately.
+\key{B8 on X7: $19.38\times$ projected performance/area vs B0.} X9 projects $3.2\%$ more, but only $0.47\%$ more at equal clocks. Its limiting path is in fetch, not prefetch.
 \source{DC estimates, not sign-off. Scalar B0 cycles measured on a compatible X4 core; memory latency fixed in cycles.}
 \end{frame}
 

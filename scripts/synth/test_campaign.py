@@ -41,7 +41,7 @@ class Campaign(unittest.TestCase):
 
     def test_historical_area(self):
         reports = Path(__file__).resolve().parents[2] / "results/rtl/synth/campaign"
-        for label in ("base_cache_nopt", "x7_cache_nopt", "x10_cache_nopt", "x7_cache_opt"):
+        for label in ("base_cache_nopt", "x7_cache_nopt", "x9_cache_nopt", "x10_cache_nopt", "x7_cache_opt"):
             area = (reports / f"area_{label}.rep").read_text()
             check_area(area)
             for marker in ("528", "2410521.539062", "saed32sram_tt1p05v25c"):

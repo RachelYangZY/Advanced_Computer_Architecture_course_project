@@ -103,7 +103,7 @@ def directed():
 def synthesis():
     print("DC: cached core, cell and non-macro area in um^2; frequency from edge periods")
     metrics = {}
-    for name in ("base", "x7", "x10", "x7_opt"):
+    for name in ("base", "x7", "x9", "x10", "x7_opt"):
         tag = name.split("_")[0] + "_cache_" + ("opt" if name.endswith("_opt") else "nopt")
         area, qor, freq = (DC / f"{prefix}_{tag}.rep" for prefix in ("area", "qor", "fmax"))
         check_area(area.read_text())
@@ -114,8 +114,12 @@ def synthesis():
         require(len(periods) == 4 and abs(mhz - 1000 / max(map(float, periods))) < 0.051,
                 freq, "inconsistent edge timing")
         require(abs(macro - 2410521.539) < 1, qor, "wrong macro area")
-        if name == "x10":
-            require("dual.dualissue" in area.read_text(), area, "missing pair detector")
+        if name != "x7_opt":
+            hierarchy = area.read_text()
+            require(("dstream_PA_BITS56_OFFSETLEN6_NSTREAMS8" in hierarchy) == (name == "x9"),
+                    area, "unexpected stream tracker configuration")
+            require(("dual.dualissue" in hierarchy) == (name == "x10"),
+                    area, "unexpected pair detector configuration")
         print(f"{tag:18} {cell:13,.2f}  logic {cell-macro:10,.2f}  {mhz:.1f} MHz")
         metrics[name] = cell, mhz
     return metrics
@@ -130,6 +134,10 @@ def main():
     a7, f7 = hardware["x7"]
     speed = cycles["B0"] / cycles["B8"] * f7 / f0
     print(f"Projection B8 vs B0: {speed:.2f}x time, {speed*a0/a7:.2f}x per total area")
+    a9, f9 = hardware["x9"]
+    same_clock = cycles["B8"] / cycles["X9"] * a7 / a9
+    print(f"X9 vs X7 performance/area: {same_clock:.5f}x at equal clocks, "
+          f"{same_clock*f9/f7:.5f}x at slack-derived clocks")
     print("PASS: archived evidence checks only; no new simulation or sign-off.")
 
 

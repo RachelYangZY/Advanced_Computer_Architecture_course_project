@@ -848,6 +848,7 @@ Design & Cell (mm$^2$) & Logic (k\areaunit) & Slack (ns) & MHz\\
 \multicolumn{5}{@{}l}{Hierarchical, both L1 caches and SRAM}\\
 Base & 2.6522 & 241.7 & $-0.469$ & 437.2\\
 X7 & 2.6939 & 283.4 & $-0.634$ & 407.7\\
+X9 & 2.7003 & 289.8 & $-0.569$ & 418.8\\
 X10 & 2.7019 & 291.4 & $-0.965$ & 359.3\\
 \midrule
 \multicolumn{5}{@{}l}{Hierarchical, caches disabled}\\
@@ -877,8 +878,8 @@ the former describes the mapped system, the latter makes the
 extension cost visible. Removing the caches raises the corresponding
 clock estimates to 529.6 and 508.5\,MHz. With caches present,
 flattening and retiming X7 recovers the 550\,MHz constraint at
-about 0.11\% more area than hierarchical X7. This does not establish
-the optimized clock of any other configuration.
+about 0.11\% more area than hierarchical X7. Even this run has
+292 nets with design-rule violations; meeting setup is not sign-off.
 
 Earlier, separate cache-free flattened runs isolate the ISA steps:
 140,544\,\areaunit{} for the base, 164,747 for X1, 173,521 for
@@ -891,9 +892,11 @@ rounding, but the packed dot has the stronger whole-model return.
 
 The old cache-free X9 and X10 runs are excluded. Without the data
 cache the stream table is not instantiated. Without the instruction
-cache the same-line enable is constant zero. In the cached X10 area
-report the pair detector is present. The worst paths of the base,
-X7 and X10 cached hierarchical builds all start in the fetch spill
+cache the same-line enable is constant zero. The clean X9 build
+contains an eight-stream tracker of 8,584\,\areaunit. The net
+increase over X7 is 6,373\,\areaunit{} (0.24\% total, 2.25\%
+logic), because mapping also changes cells elsewhere.
+All four cached hierarchical paths start in the fetch spill
 state register and end in a residual instruction-cache tag register.
 For X10 the path passes through \op{NextWordSameLineF}, the
 \op{DualIssueD} decision and the next-PC selector before returning
@@ -921,25 +924,23 @@ memory latency fixed in cycles and combine a scalar program run on
 the compatible X4 core with a base-hardware synthesis proxy. They
 are not wall-clock measurements or post-layout guarantees.
 
-For X9, the break-even frequency relative to B8 is
-$407.7(744.35/749.61)=404.8$\,MHz. A drop of just 0.7\% would
-consume the cycle advantage. We require a linked cache and stream
-table before using any prefetch synthesis result.
+X9 breaks even against X7 at $407.7(744.35/749.61)=404.8$\,MHz.
+Its 418.8\,MHz estimate projects to 1.78\,s and a \speed{1.032}
+gain per area over X7. Most of this gain comes from a shorter
+instruction-fetch path, not the data prefetch logic. At a common
+clock the gain per area is just \speed{1.005}. A single compile
+cannot establish that adding the prefetcher improves clock speed.
 
 \section{Conclusion}
 Packing is the largest hardware gain because it replaces both
 scalar arithmetic and operand handling. Once that work shrinks, the
 best next change depends on the counter being measured. Cache tiling
 delivers a \speed{1.33} cycle gain for only a \speed{1.02}
-instruction reduction. The accumulator file makes a larger tile
-possible, but recovering locality and extending it to attention
-requires software work. B8 on X7 is our preferred configuration.
-X9 has the fewest estimated cycles; reducing demand misses alone
-does not establish a time advantage. X10 shows why an instruction
-pair that works in isolation must also survive scheduling and timing.
-The next experiment should count useful and late prefetches and
-measure a fixed-register GEMM schedule with pairing enabled and
-disabled on the same binary.
+instruction reduction. X9 has the best projected performance per
+area, but we favor B8 on X7 until prefetch traffic and uncached
+accesses are tested. X10 saves cycles with identical aligned
+binaries but loses to the best stock tile. Its next iteration
+must reduce both scheduling overhead and the fetch feedback delay.
 
 \section*{Reproducibility}
 The submission~\cite{repo} separates offline model conversion,
