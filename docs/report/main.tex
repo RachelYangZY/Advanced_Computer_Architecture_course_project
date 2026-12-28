@@ -22,25 +22,22 @@ on a Bare-Metal RV64IMC CV-Wally Core}
 \maketitle
 
 \begin{abstract}
-Can a small integer processor accelerate a transformer without a vector
-unit? We implement a quantized DeiT-Tiny classifier as a static C program
-and extend CV-Wally with an eight-lane dot product, fixed-point
-requantization, pointer-updating loads and sixteen local accumulators.
-An incremental experiment on a fully connected tile reduces cycles from
-49,192 to 8,098 with packed arithmetic and to 6,718 with hardware
-requantization. Across the entire graph, Spike measures a \speed{24.38}
-instruction reduction. A separate estimate from cycle-accurate RTL
-simulation with two 16\,KiB caches gives a \speed{21.11} cycle speedup
-over scalar reference code. In hierarchical SAED32 synthesis with SRAM,
-the extended processor adds 1.57\% cell area, or 17.25\% excluding
-macros; its estimated clock limit falls from 437.2 to 407.7\,MHz.
-Two further experiments expose the limits of instruction throughput:
-prefetching removes a third of demand misses but saves only 0.7\% of
-cycles, and limited dual issue saves 644 cycles on an aligned matrix
-tile but cannot recover its 799-cycle scheduling overhead.
-We distinguish numerical equivalence,
-task accuracy, instruction counts, RTL cycles and synthesis estimates
-throughout.
+Matrix kernels account for 92.9\% of scalar instructions in our
+bare-metal INT8 DeiT-Tiny classifier. On a CV-Wally RTL fully
+connected tile with local memory, an eight-lane dot product reduces
+optimized scalar execution from 49,192 to 8,098 cycles. Fixed-point
+requantization brings it to 6,718 cycles (\speed{7.32}), with all
+64 outputs matching the reference. We then combine pointer-updating
+loads, cache tiling and sixteen local accumulators. With two 16\,KiB
+caches, the stem and first encoder block achieve a \speed{23.53}
+cycle speedup over the scalar reference. Across the full graph, Spike
+measures a \speed{24.38} instruction reduction; extrapolating from
+RTL segments gives a \speed{21.11} cycle speedup. In hierarchical
+SAED32 synthesis, the extended core adds 1.57\% cell area including
+SRAM (17.25\% excluding macros), and its estimated clock limit falls
+from 437.2 to 407.7\,MHz. Prefetching removes a third of demand
+misses but saves only 0.7\% of estimated cycles. Limited dual issue
+recovers 644 of the 799 cycles spent scheduling a matrix tile.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -64,9 +61,9 @@ floating-point library calls or omit them from the model totals.
 
 We isolate software blocking, dot products and requantization, then
 compare instruction counts with RTL cycles and synthesized cost.
-We test two alternatives to B8 on X7: X9 targets memory latency and
-X10 targets issue throughput. Both require caches; neither was
-evaluated in combination with the other.
+Our preferred design runs B8 software on the X7 core. We evaluate
+two independent alternatives: X9 targets memory latency and X10
+targets issue throughput.
 
 \section{Workload and Experimental Method}
 \subsection{From a quantized graph to bare metal}
@@ -284,8 +281,9 @@ The choice avoids a third general register read for the accumulator.
 It also leaves a measurable cost: eight separate adds for every eight
 dot products in the two-row, four-channel loop.
 
-The Spike extension decodes the custom fields and executes the
-architectural operation. In RTL the integer execution unit (IEU)
+The Spike handler returns the signed dot for \op{xqmac8}; X7's
+\op{xqmacc} instead adds it to a local 32-bit sum. Both reuse the
+same arithmetic in RTL. The integer execution unit (IEU)
 drives eight signed $8\times8$ multipliers and a reduction tree from
 forwarded operands. Its result joins the integer result path, so an
 immediately following add can use ordinary forwarding. It does not
@@ -458,15 +456,11 @@ on read amortizes initialization but does not eliminate output stores.
 
 \section{Verification and Error Analysis}
 \subsection{Independent references and arithmetic boundaries}
-We test equivalence at several boundaries so that matching a final
-class label cannot mask an arithmetic or pipeline error.
-Table~\ref{tab:verification} records the checks, not just the number
-of benchmarks that finished. The host test compares the requantization
-oracle against the fixed-point helpers. A freestanding Spike test then
-compares each custom operation with its C oracle, including signed lane
-extremes, shifts beyond the clamp range and both rounding rules.
-Directed cases are repeated for each seed; they are not all distinct
-random inputs.
+Table~\ref{tab:verification} separates arithmetic, pipeline and
+graph checks. We first compare the C requantization oracle with
+fixed-point helpers, then use C oracles to test Spike. Directed
+cases include signed lane extremes, out-of-range shifts and both
+rounding rules. We repeat these cases for each random seed.
 
 \begin{table}[t]
 \caption{Verification evidence. Counts for Spike ISA tests are per
@@ -542,11 +536,10 @@ accuracy to the full validation set or claim a 1,000-image RTL test.
 \section{Incremental Performance Evaluation}
 \subsection{A controlled FC experiment}
 We select an $8\times192$ by $192\times8$ FC1 tile from block 0.
-The 64 outputs require 12,288 useful MACs. Each run checks both
-the INT32 accumulators and the final INT8 values. The timing includes
-control-word packing for eight channels, but no bias add or activation
-clamp beyond INT8 saturation. Identical dimensions and memory isolate
-the effect of each instruction.
+The 64 outputs require 12,288 useful MACs. All three builds match
+the reference at both the INT32 accumulator and INT8 output stages.
+The timing includes control packing for eight channels but excludes
+bias addition and activation clamping beyond INT8 saturation.
 
 \begin{table}[t]
 \caption{FC1 tile on single-cycle local memory. The last two rows
@@ -628,7 +621,7 @@ row-broadcast cases so that a generic multidimensional index is no
 longer evaluated for every element. Those three operators fall to
 180.0 million instructions, with FC and BMM unchanged.
 
-\subsection{Why CPI rises while latency falls}
+\subsection{Measured block and estimated model cycles}
 \begin{table}[t]
 \caption{Cached CV-Wally estimates from Eq.~\ref{eq:est}.
 Stall share is data fill/writeback cycles divided by all cycles,
@@ -653,7 +646,13 @@ X9 & 744.3 & 1.43 & \speed{21.26} & 125.5 & 16.9\%\\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:cycles} exposes the cost hidden by ideal memory.
+For operators 0--59 (stem and block 0), VCS measures 1,880,250,459
+cycles for B0 on X4 and 79,902,351 for B8 on X7: a \speed{23.53}
+speedup including software changes. Both match all 37,824 reference
+bytes. X9 runs the same B8 segment in 79,057,294 cycles. These are
+direct counter totals; Table~\ref{tab:cycles} extrapolates only the
+block and adds the separately measured head.
+
 B1 to X1 reduces cached cycles by \speed{3.20}, versus a
 \speed{3.88} instruction reduction on Spike. Data stall cycles stay
 near 447 million through B5. The B5 miss rate is
@@ -661,13 +660,11 @@ $10.52/211.83=4.97\%$, yet fills and writebacks occupy one third
 of B5 cycles. The rising CPI measures more delay
 per remaining instruction, not a longer physical clock period.
 
-The pointer update is a second example of why context matters. The
-runtime reduction loop shrinks from 31 to 24 instructions, including
-the removal of six explicit stream address additions. X3 saves
-133.4 million model instructions over B2. On the fixed-$K$ FC tile,
-however, the compiler already has a compact loop; X4 saves only 62
-total cycles (6,718 to 6,656). The cached model estimate falls by
-139.2 million cycles, but the same cache lines must still be fetched.
+X3 removes six address additions from the runtime reduction loop
+(31 to 24 instructions), saving 133.4 million instructions over B2.
+On the fixed-$K$ FC tile the compiler already produces a compact
+loop; X4 saves just 62 cycles (6,718 to 6,656). The cached model
+estimate falls by 139.2 million cycles without reducing line fills.
 
 B5 attacks the remaining non-matrix work. Contiguous dimensions of
 slice and transpose are combined into row copies. A dot with eight
@@ -956,14 +953,14 @@ and normalized performance per area relative to a reference $r$:
 S_t=\frac{C_r}{C}\frac{f}{f_r},\qquad
 S_A=S_t\frac{A_r}{A}.
 \end{equation}
-At equal clocks B8 gains \speed{21.11} over B0. Using the
-hierarchical cached frequencies as a sensitivity study instead yields
-about 36.20\,s versus 1.84\,s, \speed{19.69} in time and
-\speed{19.38} per total cell area. Relative to optimized scalar B1,
-the corresponding time gain is \speed{9.40}. These projections hold
-memory latency fixed in cycles and combine a scalar program run on
-the compatible X4 core with a base-hardware synthesis proxy. They
-are not wall-clock measurements or post-layout guarantees.
+At equal clocks B8 gains \speed{21.11} over B0 in estimated cycles.
+For a clock-sensitive projection we use B0 cycles from X4 but
+area and frequency from the synthesized bare core with caches.
+This proxy assumes unused X4 features do not change scalar CPI.
+Holding memory latency fixed in cycles gives 36.20\,s for B0 and
+1.84\,s for B8 on X7: \speed{19.69} in time and \speed{19.38}
+per total cell area. Against B1 the projected time gain is
+\speed{9.40}. These are not measured wall times.
 
 X9 breaks even against X7 at $407.7(744.35/749.61)=404.8$\,MHz.
 Its 418.8\,MHz estimate projects to 1.78\,s and a \speed{1.032}
@@ -973,21 +970,22 @@ clock the gain per area is just \speed{1.005}. A single compile
 cannot establish that adding the prefetcher improves clock speed.
 
 \section{Conclusion}
-Packing is the largest hardware gain because it replaces both
-scalar arithmetic and operand handling. Once that work shrinks, the
-best next change depends on the counter being measured. Cache tiling
-delivers a \speed{1.33} cycle gain for only a \speed{1.02}
-instruction reduction. X9 has the best projected performance per
-area, but we favor B8 on X7 until prefetch traffic and uncached
-accesses are tested. X10 saves cycles with identical aligned
-binaries but loses to the best stock tile. Its next iteration
-must reduce both scheduling overhead and the fetch feedback delay.
+We recommend B8 on X7. Packed arithmetic exposes memory stalls;
+reordering weight reuse then saves 25.0\% of estimated cycles for
+only 2.4\% fewer instructions, with no new hardware. Local sums
+allow a larger tile, but FC still takes 54.4\% of B8 cycles.
+X9 gains only 0.5\% per area at equal clocks, with unmeasured
+traffic. X10 loses to the stock tile even before accounting for
+its longer fetch path. Improving FC locality is therefore a better
+next experiment than widening issue further.
 
 \section*{Reproducibility}
-From the submission root~\cite{repo}, run
-\op{python3 -B tools/analysis/check\_submission.py} to check the
-archived Spike, VCS and DC results. The reproduction guide lists
-model generation, pinned RTL revisions and simulator commands.
+To check saved Spike, VCS and DC evidence, run from the
+repository root~\cite{repo}:\\
+{\footnotesize\op{python3 -B tools/analysis/check\_submission.py}}\\
+The original image is not distributed. The documented
+gray input tests a fresh build against its own reference; its B8
+count is 523,670,479 rather than 521,223,023 instructions.
 
 \begin{thebibliography}{5}
 \bibitem{deit} H. Touvron \emph{et al.}, ``Training data-efficient
