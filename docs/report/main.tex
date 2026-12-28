@@ -62,21 +62,11 @@ The baseline and accelerated programs compute the same signed INT8
 graph. In particular, we do not replace normalization or attention with
 floating-point library calls or omit them from the model totals.
 
-Three comparisons guide the design. First, we separate software
-blocking from arithmetic hardware, and the dot product from
-requantization. Second, we compare instruction reductions with cycles
-on a core that experiences cache misses, hazards and branches. Third,
-we compare synthesis results at a common timing constraint, including
-the cache arrays required for the last two designs. This last distinction
-matters: a cache-free processor cannot measure a prefetcher inside its
-data cache, regardless of whether the prefetch option is enabled.
-
-The main result is a choice between designs rather than a single peak
-number. B8 on X7 has a measured implementation cost and a large reduction
-in estimated cycles. X9 saves a further 5.26 million cycles per inference
-on the same binary. X10 is a separate experiment on X7, not a cumulative
-extension of X9. Its failure to improve a warm matrix tile helps identify
-where additional work would be worthwhile.
+We isolate software blocking, dot products and requantization, then
+compare instruction counts with RTL cycles and synthesized cost.
+We test two alternatives to B8 on X7: X9 targets memory latency and
+X10 targets issue throughput. Both require caches; neither was
+evaluated in combination with the other.
 
 \section{Workload and Experimental Method}
 \subsection{From a quantized graph to bare metal}
@@ -88,16 +78,13 @@ to 768 and contracts it to 192. We count one scalar product accumulated
 into a sum as one MAC. The graph requires 1,253,683,200 useful MACs;
 padded operations are excluded from this denominator.
 
-The input artifact is the repository's W8A8 pilot FlatBuffer, not the
-separate 300-image calibration export. The offline converter extracts
-operator options, quantization scales, zero points and constant tensors.
-It emits a static schedule of 648 operators, constant arrays, and offsets
-into an activation arena. The planner reuses storage after the last
-consumer of a tensor and aliases reshapes instead of copying them.
-The generated arena shrinks from 18,066,328 to 340,416 bytes.
-An alternate allocation that retains intermediates makes it possible
-to find the first differing tensor before testing the reuse plan.
-Neither a graph interpreter nor dynamic allocation is needed on target.
+The offline converter lowers the W8A8 pilot FlatBuffer (not the
+300-image calibration export) to 648 statically scheduled C
+operators, constants, quantization parameters and tensor offsets.
+Aliasing reshapes and reusing dead buffers shrink the activation
+arena from 18,066,328 to 340,416 bytes. A no-reuse build preserves
+intermediates for verification. Neither build needs a runtime
+interpreter or dynamic allocation.
 
 Weights and activations use signed eight-bit storage; reductions use
 wider intermediates. For vectors $a,w$ with zero points $z_a,z_w$,
@@ -195,9 +182,6 @@ inputs). For any additive event $E$ the estimate is
 \end{equation}
 where upper indices are exclusive. Only block 0 is repeated. We compute
 CPI as $\widehat C/\widehat I$, not the mean of operator CPIs.
-For example, the X9 runs measure 79,057,294 and 3,669,610 cycles in
-the two regions. Multiplying the first number by twelve would charge
-the convolutional stem twelve times.
 
 Applying the same estimator to complete Spike traces gives signed
 instruction errors of $-0.007\%$ for B0, $+0.027\%$ for X1 and
@@ -235,13 +219,9 @@ Useful MAC/instr. & 0.099 & 0.190 & 0.678 & 0.737\\
 \end{tabular}
 \end{table}
 
-Three costs stand out in Table~\ref{tab:mix}. First, B0 executes
-1.31 billion scalar multiplies and must also extend operands, update
-addresses and add partial sums. Second, its 2.78 billion memory
-instructions indicate little reuse per load. Third, 1.79 billion
-conditional branches are executed, many controlling short reductions.
-The instruction classes alone do not tell us which code to change.
-Attributing counts to graph operators places 67.7\% of B0 instructions
+B0 executes 1.31 billion scalar multiplies, 2.78 billion memory
+instructions and 1.79 billion conditional branches
+(Table~\ref{tab:mix}). Operator profiling places 67.7\% of B0 instructions
 in fully connected layers (FC), 22.0\% in batched matrix products
 (BMM) and 3.2\% in convolution. Together they account for 92.9\%.
 
@@ -261,7 +241,15 @@ exceeds 16\,KiB, the estimated B8 instruction-fill time is under
 0.1 million cycles. The frequently executed loops are much smaller
 than the entire unrolled graph schedule.
 
-\section{Instruction Semantics and Pipeline Design}
+\section{CV-Wally RTL Implementation and ISA}
+Figure~\ref{fig:pipe} follows a cache hit through the five-stage
+in-order core. The fetch unit supplies the instruction; the integer
+controller decodes it and selects register operands. Execute resolves
+branches and computes the load address. For \op{ldpi}, the data
+cache supplies the word for \op{rd} while a separate path carries
+the address back to \op{rs1}. The hazard unit holds stages on
+unavailable results or memory stalls and flushes younger work on a
+redirect. Cache misses use the shared external bus unit (EBU).
 \begin{table}[t]
 \caption{Instruction encoding. R forms share opcode \op{0x0b} and
 \op{funct7=0x2b}; the I form uses opcode \op{0x2b}.}
@@ -305,40 +293,95 @@ pass serially through the standard integer multiplier. Parallelism
 does not guarantee timing closure; the dot-product tree can itself
 become the longest path.
 
-\begin{figure}[t]
+\begin{figure*}[!t]
 \centering
-\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
- b/.style={draw=ink,rounded corners=1.5pt,align=center,minimum height=0.63cm,
- fill=ink!4,inner sep=3pt},a/.style={-Latex,draw=ink,semithick}]
-\node[text=ink] at (0.8,0.55) {Decode};
-\node[text=ink] at (3.0,0.55) {Execute};
-\node[text=ink] at (5.26,0.55) {Memory};
-\node[text=ink] at (7.45,0.55) {Writeback};
-\foreach \x in {1.74,4.16,6.46}{\draw[gray!55,dashed] (\x,0.35)--(\x,-3.15);}
-\node[b] (rf) at (0.8,-1.24) {Register\\operands};
-\node[b] (addr) at (2.95,-0.12) {Address sum};
-\node[b] (ld) at (5.3,-0.12) {D-cache};
-\node[b,fill=teal!10] (dot) at (2.95,-1.24) {8 products\\+ reduction};
-\node[b,fill=teal!10] (acc) at (5.3,-1.24) {16 sums\\add / clear};
-\node[b,fill=rust!8] (mul) at (2.95,-2.57) {Scale shift\\$32\times32$ multiply};
-\node[b,fill=rust!8] (round) at (5.3,-2.57) {Round, add\\zero point, clip};
-\node[b] (wb) at (7.45,-1.24) {Integer\\writeback};
-\draw[a] (rf.east) -- (dot.west);
-\draw[a] (rf.north) |- (addr.west);
-\draw[a] (rf.south) |- (mul.west);
-\draw[a] (addr) -- (ld);
-\draw[a] (ld.east) -| (wb.north);
-\draw[a] (dot) -- (acc);
-\draw[a] (acc) -- node[above]{read} (wb);
-\draw[a] (mul) -- (round);
-\draw[a] (round.east) -| (wb.south);
-\draw[a] (dot.north) -- ++(0,0.21) -| ([xshift=5pt]wb.north west);
+% Architectural paths, not a physical floorplan. Drawn inline for Overleaf.
+\begin{tikzpicture}[x=1cm,y=1.12cm,font=\sffamily\footnotesize,text=ink,
+ box/.style={draw=ink,rounded corners=1.4pt,fill=ink!4,align=center,
+   minimum height=.87cm,minimum width=2.73cm,inner sep=2pt},
+ ext/.style={box,draw=teal,fill=teal!7},
+ trial/.style={box,draw=rust,fill=rust!6},
+ wire/.style={line width=.55pt,draw=ink,-{Latex[length=1.55mm]}},
+ added/.style={wire,draw=teal},ctrl/.style={wire,densely dashed},
+ bus/.style={wire,{Latex[length=1.6mm]}-{Latex[length=1.6mm]},line width=.8pt},
+ tag/.style={font=\sffamily\scriptsize,inner sep=1.4pt,fill=white},
+ bridge/.style={preaction={draw=white,line width=2.8pt,-}}]
+% Upper rail: the two L1s arbitrate for a single bus.
+\node[box,minimum width=5.2cm,minimum height=.58cm] (ebu) at (6.45,0)
+  {\textbf{External bus unit}\quad I/D arbitration};
+\node[box,minimum width=3.38cm,minimum height=.58cm] (ram) at (15.13,0)
+  {\textbf{16 MiB RAM}\quad (VCS)};
+\draw[bus] (ebu.east) -- node[tag,above]{64-bit AHB} (ram.west);
+\foreach \x/\stage in {1.82/F\quad Fetch,5.12/D\quad Decode,8.52/E\quad Execute,
+                       12.02/M\quad Memory,15.53/W\quad Writeback}{
+  \node[font=\sffamily\bfseries\footnotesize] at (\x,-.65) {\stage};}
+\foreach \x in {3.45,6.81,10.24,13.81}
+  \draw[ink!23,dashed] (\x,-.85) -- (\x,-5.50);
+\node[box] (pc) at (1.82,-1.68) {\textbf{PC select}\\predict / redirect};
+\node[box] (ic) at (1.82,-3.23) {\textbf{I-cache}\\16 KiB, 4 ways};
+\node[trial] (peek) at (1.82,-4.74) {\textbf{X10}\quad fetch peek\\same-line follower};
+\node[box] (dec) at (5.12,-1.68) {\textbf{Decode + hazards}\\interlock / flush};
+\node[box] (rf) at (5.12,-3.23) {\textbf{Integer registers}\\operands + bypass};
+\node[trial] (pair) at (5.12,-4.74) {\textbf{X10}\quad pair check\\two extra reads};
+\node[box,minimum width=2.84cm] (alu) at (8.52,-1.68)
+  {\textbf{ALU + branch}\\\textcolor{teal}{\textbf{X3}\quad \op{ldpi}: base $+$ imm}};
+\node[ext,minimum width=2.84cm] (dot) at (8.52,-3.23)
+  {\textbf{X1}\quad \op{xqmac8}\\8 signed products + sum};
+\node[ext,minimum width=2.84cm] (mul) at (8.52,-4.74)
+  {\textbf{X1}\quad \op{xrequant}\\shift, $32\times32$ multiply};
+\node[box,minimum width=3.03cm] (dc) at (12.02,-1.68)
+  {\textbf{D-cache}\quad 16 KiB, 4 ways\\\textcolor{rust}{\textbf{X9}\quad 8-stream prefetch}};
+\node[ext,minimum width=3.03cm] (acc) at (12.02,-3.23)
+  {\textbf{X7}\quad $16\times32$-bit sums\\\op{xqmacc} / \op{xqmrd}};
+\node[ext,minimum width=3.03cm] (round) at (12.02,-4.74)
+  {\textbf{X1}\quad scale result\\round twice, add $z$, clip};
+\node[ext] (ports) at (15.53,-1.68)
+  {\textbf{X3}\quad second port\\address to \op{rs1}};
+\node[box] (wb) at (15.53,-3.23) {\textbf{Result select} to \op{rd}\\integer / load / MDU};
+\draw[bus] (ic.west) -- (.10,-3.23) |- (ebu.west);
+\draw[bus] ([xshift=-4mm]ebu.south east) -- ++(0,-.09) -|
+  ([xshift=13mm]dc.north);
+\draw[wire] (pc) -- (ic);
+\draw[wire] (ic.east) -- (3.45,-3.23) |- (dec.west);
+\draw[wire] (dec) -- (rf);
+\draw[ctrl] (alu.north) -- (8.52,-1.01) -- node[tag]{branch redirect} (1.82,-1.01) -- (pc.north);
+\draw[ctrl,rust] (ic) -- (peek);
+\draw[ctrl,rust] (peek) -- (pair);
+\draw[ctrl,rust] (pair) -- (rf);
+\draw[wire] (rf.east) -- (dot.west);
+\draw[wire] (6.81,-3.23) |- (alu.west);
+\draw[wire] (6.81,-3.23) |- (mul.west);
+\fill[ink] (6.81,-3.23) circle (1.1pt);
+\draw[wire] (alu) -- (dc);
+\draw[added] (ports.south) -- (15.53,-2.30) --
+  node[tag,text=teal]{X4: pointer bypass from M or W} (6.81,-2.30);
+\fill[teal] (6.81,-2.30) circle (1.1pt);
+\draw[wire,bridge] ([xshift=10mm]alu.north) -- (9.52,-1.01) --
+  node[tag]{ALU result} (13.95,-1.01) -- (13.95,-2.49) -- (16.35,-2.49) --
+  ([xshift=8.2mm]wb.north);
+\draw[added] (13.95,-1.01) -- node[tag,text=teal]{pointer} (15.53,-1.01) -- (ports.north);
+\fill[ink] (13.95,-1.01) circle (1.1pt);
+\draw[wire,bridge] ([xshift=12mm]dc.south) -- (13.22,-2.65) --
+  (14.72,-2.65) -- ([xshift=-8.1mm]wb.north);
+\draw[added] (dot) -- (acc);
+\draw[added] (acc) -- node[tag,above]{read} (wb);
+\draw[added] (dot.south) -- (8.52,-3.97) --
+  node[tag,text=teal]{plain dot to \op{rd}} (14.47,-3.97) -- ([xshift=-10.6mm]wb.south);
+\draw[added] (mul) -- (round);
+\draw[added] (round.east) -| (wb.south);
+\draw[wire] (ports.east) -- (17.27,-1.68) -- (17.27,-3.23);
+\draw[wire] (wb.east) -- (17.27,-3.23);
+\draw[wire] (17.27,-3.23) -- (17.27,-5.58) --
+  node[tag]{writeback to register file: selected result and optional pointer} (3.55,-5.58)
+  |- (rf.west);
+\fill[ink] (17.27,-3.23) circle (1.1pt);
 \end{tikzpicture}
-\caption{Selected data paths, omitting bypass and control wiring.
-The plain dot product bypasses the accumulator file. The lower path
-uses the MDU stage boundaries but dedicated requantization logic.}
+\caption{Cached CV-Wally datapath. Blue denotes existing hardware,
+teal the X1--X7 extensions, and orange the \emph{alternative} X9 and X10 experiments.
+Dashed arrows show control. X10 reads independent operands for the existing dot unit while
+the ALU issues a load. X9 reuses the demand fill path. Pipeline registers and unrelated units are omitted.}
 \label{fig:pipe}
-\end{figure}
+\end{figure*}
 
 \subsection{Bit-exact requantization}
 A multiply, a shift and a clamp sound sufficient for quantization.
@@ -392,8 +435,8 @@ spaces pointer uses, so the chain test is a stress case, not a claim
 of a twofold speedup on the model.
 
 \subsection{Moving partial sums out of the register file}
-After tiling, the 24-instruction inner loop accounts for 58.5\% of
-B6's dynamic instructions. Eight adds maintain sums and eight more
+In the stem and block 0, the 24-instruction inner loop accounts for
+58.5\% of B6 instructions. Eight adds maintain sums and eight more
 instructions produce the corresponding dots. Increasing the tile
 requires registers for more pointers, loaded words and partial sums.
 X7 replaces the explicit adds with sixteen 32-bit accumulators.
@@ -403,11 +446,11 @@ value and clears the selected entry. Reset initializes all entries
 to zero. Software must drain live entries before reusing them; a
 preemptive system would also need an accumulator context policy.
 
-The IEU supplies the dot product. The MDU registers it and updates
-the selected sum, avoiding a second accumulation adder in series
-with the dot-product tree in Execute. The MAC instruction has no
-integer destination; treating the index as one would cause false
-hazards. A read uses the multiply-class return path. The resulting
+The IEU sends \op{XQDotE} to the MDU's \op{xacc} module. Registering
+the dot keeps the accumulation adder out of Execute. An update or
+clear commits only when both \op{StallW} and \op{FlushW} are low,
+preventing duplicate or squashed updates. The index is not an
+integer destination. A read uses the MDU return path. The resulting
 $4\times4$ tile needs eight loads, sixteen MAC instructions and two
 loop instructions per 128 useful MACs. Compared with B6, the loop
 cost falls from $24/64$ to $26/128$ instructions per MAC. Clearing
@@ -461,7 +504,7 @@ The matrix test checks the output against a scalar reference, not
 against another accelerated implementation. For X10 we additionally
 compare independent and deliberately dependent pairs, repeated
 pairs, an odd tail, a taken branch and a short dot-product stream.
-Both runs report zero failures in all six directed
+X7 and X10 report zero failures in all six directed
 categories. These tests cover specific ordering cases; they are not
 a formal proof of exception or interrupt behavior.
 
@@ -477,13 +520,11 @@ observed failure. We reran the block and head with these checks.
 General uncached traffic during an active prefetch remains a limitation.
 
 \subsection{Numerical equivalence versus classification accuracy}
-Both graph versions are built without F, D or V extensions; full
-execution under Spike's RV64IMC setting also checks that the executed
-path needs no hardware floating-point instructions. The C driver
-compares output bytes with embedded reference bytes,
-prints a mismatch count and maximum difference, and reports
-\op{RESULT PASS} through the testbench. VCS executes the RTL and
-records these checks; it does not compute classification accuracy.
+Full-model execution on RV64IMC Spike confirms the tested path needs
+no floating-point or vector instructions. In VCS, the bare-metal
+C driver compares bytes with embedded references and prints mismatch
+counts, maximum error and pass/fail. VCS runs the RTL and records
+those checks; it does not compute classification accuracy.
 In the X9 block log, tensor 188 reports zero differences across
 37,824 bytes. The separate head log checks tensor 776, with zero
 differences and top class 960. Because the head is initialized from
@@ -637,7 +678,7 @@ cycles fall from 205.2 to 89.4 million; MEAN falls from 60.7 to
 3.4 million. The bottleneck then returns to the memory access pattern
 of the matrix kernels.
 
-\section{Memory Reuse and Further Hardware Experiments}
+\section{Design Space: Memory Reuse and Issue Width}
 \subsection{Explaining misses before changing the cache}
 The four FC layers in block 0 generate 768,362 B5 data misses.
 A 144\,KiB FC1 weight matrix is nine times the cache capacity.
@@ -714,7 +755,7 @@ are estimated model totals in millions.}
 Policy & Demand misses & D stall cycles & All cycles\\
 \midrule
 Disabled (X7) & 2.655 & 130.8 & 749.6\\
-Blocking & 1.64 & 152.3 & 771.1\\
+Blocking & 1.644 & 152.3 & 771.1\\
 Non-blocking (X9) & 1.760 & 125.5 & 744.3\\
 \bottomrule
 \end{tabular}
@@ -751,7 +792,8 @@ Neither MAC source may depend on the load destination or updated
 pointer. The fetch path must also supply the following instruction
 from the same cache line. The prototype requires an aligned
 32-bit MAC and a 32-bit follower; an unavailable peek suppresses
-pairing. These restrictions preserve a single-issue fallback.
+pairing. When eligible, \op{DualIssueE} selects two extra register
+reads for the existing dot unit, leaving the ALU free for \op{ldpi}.
 
 \begin{table}[t]
 \caption{Warm cached RTL tests in cycles. Each row uses the same
@@ -778,11 +820,10 @@ The independent loop executes seven body instructions per iteration,
 including bookkeeping and a fixed follower. Its effective body
 throughput is $1400/1605=0.87$ versus $1400/1405=1.00$
 instructions/cycle, and useful MAC issue density rises from 0.125
-to 0.142 packed MACs/cycle. These are derived from the known loop
-body and measured time, not a hardware issue counter. The exact
-200-cycle difference and unchanged dependent control are consistent
-with saving one cycle per eligible pair. More than two instructions
-remain to be executed in each iteration.
+to 0.142 packed MACs/cycle. These rates use body counts and elapsed
+cycles. The timer measures neither issue events nor individual
+stall causes. The independent loop saves one cycle per iteration;
+the dependent control saves none.
 
 To create adjacent independent pairs in GEMM, the experimental
 \op{GEMM\_DUAL} kernel primes operands, loads the next group while
@@ -943,12 +984,10 @@ binaries but loses to the best stock tile. Its next iteration
 must reduce both scheduling overhead and the fetch feedback delay.
 
 \section*{Reproducibility}
-The submission~\cite{repo} separates offline model conversion,
-Spike simulation, VCS test programs and synthesis. The verification
-seeds, per-operator logs, blocked and non-blocking controls, and
-DC reports are included. The repository guide specifies the input
-restrictions, pinned RTL revisions and commands to recalculate the
-tables without rerunning proprietary tools.
+From the submission root~\cite{repo}, run
+\op{python3 -B tools/analysis/check\_submission.py} to check the
+archived Spike, VCS and DC results. The reproduction guide lists
+model generation, pinned RTL revisions and simulator commands.
 
 \begin{thebibliography}{5}
 \bibitem{deit} H. Touvron \emph{et al.}, ``Training data-efficient
@@ -960,7 +999,6 @@ RISC-V processor,'' \url{https://github.com/openhwfoundation/cvw}.
 \url{https://github.com/riscv-software-src/riscv-isa-sim}.
 \bibitem{tflite} Google, ``LiteRT 8-bit quantization specification,''
 \url{https://ai.google.dev/edge/litert/models/quantization_spec}.
-\bibitem{repo} Project source and measurement archive,
-\url{https://github.com/RachelYangZY/Advanced_Computer_Architecture_course_project}.
+\bibitem{repo} \href{https://github.com/RachelYangZY/Advanced_Computer_Architecture_course_project/tree/final-submission}{Project source and measurement archive, GitHub, \op{final-submission}.}
 \end{thebibliography}
 \end{document}
